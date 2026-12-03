@@ -85,11 +85,11 @@ provider's models), plus `python3` (3.8+), `curl` and `openssl`.
 |---|---|
 | `AGENTS.md` | the controller guide: rules that do not bend, the loop, the pipeline with verifiers |
 | `install.sh` | installs into the kit home; never touches jobs, evidence, records or `.password` |
-| `kit.config.example.json` | server port, monitor port, model ids per tier, profile labels |
-| `tools/` | `dispatch.py`, `pipeline.py`, the monitor (`bridge.py`, `index.html`, `app.js`), checks and helpers |
+| `kit.config.example.json` | server port, monitor port, test database port, model ids per tier, profile labels |
+| `tools/` | `dispatch.py`, `pipeline.py`, the monitor (`bridge.py`, `index.html`, `app.js`), the throwaway test database (`testdb.sh`), checks and helpers |
 | `worker/` | `SWARM.md` (always loaded by Swarm in the workspace) and the worker skills |
 | `controller/` | verifier prompts and the blueprint kit; controller-side only, never installed for the worker |
-| `docs/` | capabilities, workflow, teaching the worker, teaching the project, monitor, troubleshooting, handbook |
+| `docs/` | capabilities, workflow, teaching the worker, teaching the project, monitor, troubleshooting, handbook, a case study |
 | `adapters/` | Claude Code skill, Codex and generic snippets |
 | `examples/` | a synthetic end-to-end coding job; a review-by-checklist wave |
 | `tests/` | offline tests (no Swarm needed): `sh tests/run_all.sh` |
@@ -121,7 +121,7 @@ sh tests/run_all.sh
 ```
 
 Runs without Swarm: the pipeline against a stub dispatcher (width, refill, `after`, STOP, queue edits mid-run),
-both examples staged and dry-run,
+both examples staged and dry-run, `testdb.sh` against a fake docker and psql,
 `dispatch.py --dry-run` and its refusals, an install into a temporary home, and `check_bridge.sh` against the real
 monitor with a stub job server (this one needs permission to listen on 127.0.0.1).
 

@@ -1,7 +1,8 @@
 # Teaching Swarm the project: what goes into a job folder
 
-A worker knows only what is in its job folder, `SWARM.md` and the skills the brief names. It cannot reach a
-database, Docker or the network, and it cannot ask you anything mid-job. So the job folder must hold every fact the
+A worker knows only what is in its job folder, `SWARM.md` and the skills the brief names. It cannot reach Docker or
+the network, it reaches a database only through the throwaway test database when STEPS name it, and it cannot ask
+you anything mid-job. So the job folder must hold every fact the
 job needs, and nothing that lets it pass without doing the work.
 
 ## The job folder
@@ -13,7 +14,7 @@ job needs, and nothing that lets it pass without doing the work.
 | a copy of the code (or the part the job reads) | rsync of the project without `target/`, `.git`, `.env`, local config with secrets, editor folders | the worker builds and tests offline in its own copy |
 | `STEP.md` | the spec of this one job: the behaviour, the exact public API, numbered rules, the visible checks | hidden tests compile against the API you fix here |
 | `DECISIONS.md` | decisions that cross jobs: formats, naming, where data comes from, error policy | parallel jobs otherwise invent conflicting answers |
-| schema excerpt (`db-excerpt.md`) | the tables, columns, types and constraints the job touches, copied from the migration | the worker cannot query the database |
+| schema excerpt (`db-excerpt.md`) | the tables, columns, types and constraints the job touches, copied from the migration | the worker cannot query the real database |
 | `CHECKLIST.md` (review jobs) | 5-6 questions, the files to read first, the fixed verdict words | lets a verifier check each finding in seconds |
 | `EXAMPLE_*` | one or two accepted examples of the same kind (a spec, a test) | style without a long explanation |
 | `REVIEW.md` (review rounds) | the broken rules, one reading each | never the hidden inputs |
@@ -31,7 +32,11 @@ Write it so the worker can be judged by tests it never sees.
   approval: a drafted test once followed a stale check line over a binding rule.
 - **The reason** for each behaviour in one sentence. Workers that know why make fewer edge mistakes.
 - **One example at most.** Never the hidden inputs, never a value the worker could special-case.
-- **Project rules that a database-less worker cannot see**, stated once in the first brief, not in a review:
+- **The test database, for every job that touches SQL** (`docs/workflow.md` step 4a): in STEPS, its address
+  (`postgresql://swarm@127.0.0.1:<port>`), a database prefix of the job's own (`<job id with _>_`), the migrate
+  command, the name of the DSN variable the tests read, and "run every database test twice; never drop a
+  database". The worker then catches the SQL type and isolation faults itself instead of handing them to you.
+- **Project rules a worker cannot see from the files**, stated once in the first brief, not in a review:
   - every database test uses rows unique per test and per run; tests that change a global row share one lock and
     restore it;
   - cast every SQL function or arithmetic result explicitly (`::bigint`, `::float8`, `::int`) before reading it
@@ -39,7 +44,10 @@ Write it so the worker can be judged by tests it never sees.
     tests of the same row);
   - test names unique per call and distinct in their first letters (a per-process timestamp suffix gave identical
     keys to parallel tests);
-  - code reads its DSN from the environment and skips without it; the controller runs it for real.
+  - code reads its DSN from the environment and skips without it; the controller runs it for real;
+  - one fresh database per test file from the first row on, every child process killed on drop, and a leftover
+    check at the end of the test script;
+  - no password in example or config files, not even a fake one: Swarm's secret filter refuses the write.
 - **Decisions the plan leaves open are the controller's**: write them into STEP.md, record them, and check them
   against earlier specs before dispatch.
 

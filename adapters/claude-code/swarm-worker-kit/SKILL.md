@@ -62,3 +62,6 @@ when the work needs it (AGENTS.md section 4): synthetic trial first, before/afte
   `.password`. Then set the model ids in `<home>/kit.config.json`.
 - The user starts the server (`sh <home>/swarm-bridge/start_swarm.sh`) and gives consent (`ready.sh`).
 - Monitor: `python3 -I -W ignore <home>/swarm-bridge/bridge.py` in its own Terminal tab, http://127.0.0.1:47611.
+- Database jobs: `sh <home>/swarm-bridge/testdb.sh up` (throwaway Postgres, Docker; ask the user once before the first
+  wave that uses it), name it in STEPS, and `testdb.sh sweep <prefix>` after each wave. Loopback again: run it in a
+  Terminal tab.

@@ -36,14 +36,21 @@ Measured: 2, 3, 4 and then 8 Swarm jobs at once all worked, when
 4. **Warm build caches.** For a Rust job give `warm_from` (the project's own built `target/`) and a new
    `target_dir`; pipeline.py clones it (`cp -c -R`, an APFS clone on macOS: instant, no extra space; elsewhere
    `cp -R --reflink=auto`). Only the workspace crates rebuild. Never share one target dir between jobs.
+4a. **Test database for database jobs.** `sh swarm-bridge/testdb.sh up` before the wave (a throwaway Postgres on
+   127.0.0.1, port from `kit.config.json`, data in memory, no password). Each brief whose job touches SQL names it
+   in STEPS with a database prefix of its own (`<job id with _>_`), the migrate command and the DSN variable; the
+   worker then creates, migrates and tests on its own databases. Swarm's guard refuses `DROP DATABASE`, so after
+   the wave run `sh swarm-bridge/testdb.sh sweep <prefix>` per job (or `testdb.sh down` to drop everything). Your
+   own checks still run on the project's real test database.
 5. **Start** in a terminal: `cd <home> && python3 -I -W ignore swarm-bridge/pipeline.py queues/<name>.json`.
    Watch `pipeline/<name>/events.log` (`tail -F`, or your harness's monitor tool) for
    `START|END|STOP|BLOCKED|WAIT|DRAINED|WARM`. Each END is one finished job.
 6. **On each END:** collect the output with a script that never enters `swarm-job` (cp by absolute path; example:
    `examples/review-by-checklist/collect.sh`), check the result word, tool counts and every non-ALLOWED line of
    `changes.txt`, then start a background verifier. Do not wait for the wave.
-7. **While verifiers run**, do the controller-only checks: database tests, container builds, mutation grading on a
-   judge copy.
+7. **While verifiers run**, do the controller-only checks: database tests on your own database, container builds,
+   mutation grading on a judge copy. Run a live smoke as soon as the first end-to-end slice works, not at the end
+   of the plan (handbook rule 35).
 8. **Merge** with one more background agent: worker findings + verifier corrections (the verifier wins) + the
    verifier's missed items, duplicates merged across jobs, every line re-checked. Spot-check its key claims.
 9. **Refill** as soon as work is ready (a coder job after its spec is approved, a review round after a return):
@@ -93,5 +100,7 @@ crate each), 1 spec + test drafter.
 
 Wave total: 86 findings, 62 confirmed, 2 wrong. Hidden known items found by the reviews alone: 7 of 10 (2 graded
 too mildly), 2 missed. Reviews are second readers only.
+
+The serial way and the pipeline on the same project, side by side: `case_study.md`.
 
 Earlier measured per-job times: 3-8 minutes per finished coding job; review rounds stayed inside their allowed paths.

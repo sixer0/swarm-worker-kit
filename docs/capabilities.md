@@ -70,8 +70,11 @@ Facts that matter for briefs:
 - **The guard refuses much inline interpreter code** (`python -c` with `open` or `glob`). Prescribe checks as files
   (`python3 test_x.py`) or plain commands.
 - **`python3 file.py` is never routine to Swarm**: under consent it runs only because consent opens it.
-- **No database, Docker or network from a job.** Swarm writes code and tests that read a DSN from the environment
-  and skip without it; the controller runs them for real.
+- **No Docker or network from a job; a database only through the test database.** When STEPS name it, the worker
+  creates, migrates and tests on its own databases in the throwaway Postgres that `testdb.sh` runs (127.0.0.1 only,
+  data in memory, no password). Swarm's guard refuses `DROP DATABASE`, so the controller sweeps after each wave.
+  Without it, Swarm writes code and tests that read a DSN from the environment and skip without it, and the
+  controller runs them for real.
 - **Swarm's housekeeping** appears in the workspace as `.swarm/checkpoint` (undo copies) and `graft/` (a code index);
   `dispatch.py` marks it SWARM-OWN.
 
@@ -101,12 +104,20 @@ verifier must check every finding) · **do not assign** · **untested**.
 | Same with 9 open rules over 31 rows in one job | **do not assign** | NO REPORT: thought until the output limit, wrote nothing |
 | Security review by checklist (one checklist item per job) | **second reader only** | 4 jobs, 35 findings: 25 confirmed, 9 partly, 1 wrong; verifiers found 12 missed |
 | Code review by crate (one crate per job) | **second reader only** | 3 jobs, 51 findings: 37 confirmed, 13 partly, 1 wrong; 9 missed |
+| Database work on the throwaway test database (create, migrate, run DB tests; named in STEPS) | **assign with the test database named in STEPS; the controller sweeps** | 1 probe on the worker tier, 38 s: database created, 3 migrations run, the database test passed; `DROP DATABASE` refused by Swarm's guard and the worker stopped correctly |
 | Parallel jobs: 2, 4, then 8 at once | **works** | all finished, no hang; 8-wide: all started within 14 s, reading jobs ended in 2.5-4.6 min |
 | Writing documents other than plans, research, web, git, anything outward | untested / not assigned | none |
 | Long jobs (hours) | untested | none |
 
 Hidden known items found by reviews alone: 7 of 10 (2 graded too mildly), 2 missed. Never ship a review without the
 verifier pass.
+
+Totals of one whole project (a Rust + Postgres collector service, 85 Swarm jobs over two days): production code
+needed a second round in 4 of 33 plan rows; in the last fix wave 8 of 8 coders passed their hidden test on the first
+run; 2 BLOCKED, both caused by the controller's briefs (an example DSN with a password hit Swarm's secret filter; a
+step that ran a shell script); 0 refusals ignored. Every job of the second day ran on thinker, so worker and
+worker-fast are still unmeasured for code and reviews. The serial and pipeline ways compared:
+`case_study.md`.
 
 ## Lessons log
 
@@ -115,5 +126,6 @@ verifier pass.
 | A refused tool call ends the job with a BLOCKED report | brief FORBIDDEN, SWARM.md, skill `worker-refusals` | 0 of 3 obeyed | 3 of 3, and 3 of 3 held-out runs without the skill |
 | Report the number of edit and write calls (after the first false DONE: detailed report, 0 edits, file byte-identical) | SWARM.md, every brief's CHECKS RUN | 1 false DONE | 0 false reports in the next 3 runs (not measured as a lesson) |
 | Coding without shortcuts | skill `worker-coding` | shortcuts seen in linked-file work | 0 shortcuts in 7 results after |
+| Database, SQL, async, container and spec-drafting traps (from the failures of one 85-job project) | skill `worker-coding` | 13 of 33 rows needed a controller fix to database tests | not measured yet; with the test database these become checks the worker runs |
 
 How to write and measure a lesson: `teaching_swarm_tools.md`.

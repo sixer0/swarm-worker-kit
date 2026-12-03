@@ -50,9 +50,12 @@ choose -> stage -> pre-flight -> pipeline -> judge each END -> review rounds (ma
    - Name every job so a person can read it: `<task-words>-<coder|build>-<n>`, a review round adds `-review<k>`
      (`duration-parse-fix-coder-1-review1`). Lower-case letters, digits and `-`; new every time.
    - Copy the inputs into `swarm-job/jobs/<id>/`.
-   - Write `briefs/<id>.md` from `swarm-bridge/brief_template.md`. FORBIDDEN and REPORT stay byte-identical
-     (dispatch.py refuses the brief otherwise). ALLOWED PATHS lists only the exact files the job may write.
+   - Write `briefs/<id>.md` from `python3 -I swarm-bridge/kitconf.py template` (the template with the configured
+     test database port filled in). FORBIDDEN and REPORT stay byte-identical (dispatch.py refuses the brief
+     otherwise). ALLOWED PATHS lists only the exact files the job may write.
    - For coding, name `worker-coding` and `worker-refusals` under SKILLS TO LOAD.
+   - For a job that touches SQL, name the throwaway test database in STEPS: its address, a database prefix of the
+     job's own (`<job id with _>_`), the migrate command and the DSN variable (section 3, "Database jobs").
    - In STEPS, checks are files or plain commands (`python3 test_x.py`), never `python -c "..."`: Swarm's guard
      refuses much inline interpreter code.
    - Ask for the number of edit and write calls under CHECKS RUN.
@@ -139,6 +142,14 @@ filter so each END wakes you. Do not poll in a sleep loop.
    verification.
 4. Keep staging and refilling the queue while verifiers run. Do not wait for the wave.
 
+**Database jobs.** The worker may use one database server: the throwaway Postgres that
+`sh swarm-bridge/testdb.sh up` starts (its own container, 127.0.0.1 only, port from `kit.config.json`, data in
+memory, no password; never a role on a real database). It widens what Swarm can reach, so ask the human once before
+the first wave that uses it. Only briefs whose STEPS name it may use it (the template's network rule says so). The
+worker creates and migrates databases under its own prefix and runs its database tests there; Swarm's guard refuses
+`DROP DATABASE`, so after each wave you run `sh swarm-bridge/testdb.sh sweep <prefix>` per job, or
+`testdb.sh down`. Your own acceptance checks still run on your own database.
+
 When the wave is done, one more background agent merges worker findings and verifier corrections (the verifier wins
 where they disagree), adds the verifier's "missed" items, removes duplicates across jobs, and re-checks every line.
 Spot-check its key claims yourself before you report to the human.
@@ -173,6 +184,7 @@ installed copies; tell the human what you added, and leave publishing or sharing
 | `docs/teaching_swarm_tools.md` | how `SWARM.md` and `.agents/skills` teach the worker; how to measure a lesson |
 | `docs/teaching_swarm_the_project.md` | what goes into a job folder: STEP.md, DECISIONS.md, schema excerpts, hidden tests |
 | `docs/handbook.md` | the controller's rules learned from measured runs |
+| `docs/case_study.md` | one 85-job project: the serial way against the pipeline, where the time went, what to improve |
 | `docs/monitor.md` | the read-only monitor |
 | `docs/troubleshooting.md` | consent trap, MaxListeners warning, sandbox loopback block, marker files |
 | `controller/` | verifier prompts and the blueprint kit (controller-side only) |

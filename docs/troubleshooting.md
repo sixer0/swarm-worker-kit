@@ -58,6 +58,11 @@ a job folder by accident. Before blaming the worker for an OUTSIDE line, check w
 order, FORBIDDEN or REPORT not byte-identical to `brief_template.md`, a `<<PLACEHOLDER>>` left, a path not under
 `jobs/<job-id>/`, a path through a symlink or naming a folder, line 1 not `JOB: <id>`, or a brief over 64 KB.
 
+`FORBIDDEN differs from the template` after a change of `testdb.port`, or `placeholder left: <<TESTDB_PORT>>`: the
+network rule carries the configured test database port. Start briefs from
+`python3 -I swarm-bridge/kitconf.py template`, which fills it in; briefs written before the port changed need the new
+port in that one line.
+
 ## `--model` is refused
 
 Set the tier's id in `<home>/kit.config.json` under `"models"` (`swarm models` lists the ids). A tier left empty is

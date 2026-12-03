@@ -58,9 +58,10 @@ Rules learned from measured runs, short on purpose. Evidence for each run is in 
 20. **Parallel jobs** work when every job has its own folder, its own cargo target dir and no shared written file;
     the lockfile goes to one job only. Each job's path watch lists the siblings' files as OTHER-JOB: confirm each
     belongs to a sibling, then ignore it.
-21. **Swarm cannot reach a database, Docker or the network.** It writes code and tests that read a DSN from the
-    environment and skip without it; you run them for real. Put the isolation rule in the FIRST brief, not a review:
-    every DB test uses rows unique per test and run; tests that change a global row share one lock and restore it.
+21. **Swarm cannot reach Docker or the network, and reaches a database only through the test database (rule 34)
+    when STEPS name it.** Without it, it writes code and tests that read a DSN from the environment and skip
+    without it; you run them for real. Put the isolation rule in the FIRST brief, not a review: every DB test uses
+    rows unique per test and run; tests that change a global row share one lock and restore it.
 22. **Hidden tests are written against a fixed public API** given in STEP.md, so they compile against the worker's
     code. Run each on its own fresh database. After acceptance, commit it as a regression test; it is no longer
     hidden, so new checks for that module must be new.
@@ -88,3 +89,15 @@ Rules learned from measured runs, short on purpose. Evidence for each run is in 
 33. **Container work needs what file tests cannot see**: the healthcheck tool installed in the runtime stage, copied
     folders that exist, a `.dockerignore` that keeps build output and `.env` out, the database reached by service
     name with the password from the environment. Then build and start it yourself.
+34. **Give database jobs the throwaway test database.** In one project, database tests written without a database
+    were the largest rework cost (13 of 33 rows needed the controller to fix SQL types, delete order or test
+    isolation). `swarm-bridge/testdb.sh up` runs a separate Postgres (127.0.0.1 only, port from `kit.config.json`,
+    data in memory, no password), never a role on a real database. A probe on the worker tier created a database,
+    ran the migrations and the database test, and the test passed; its `DROP DATABASE` was refused by Swarm's guard
+    as an irreversible deletion, and the worker stopped and reported correctly. So the worker creates databases
+    under a prefix of its own and never drops them; you run `testdb.sh sweep <prefix>` after each wave. The brief
+    template's network rule allows this one database only when STEPS name it.
+35. **Run a live smoke after the first end-to-end slice, not at the end of the plan.** In one project the live run
+    found a missing plan row (record dedup), a wrong parsing rule and a wrong constant, and the container image
+    would not have run: file-reading tests cannot show runtime and real-data behaviour. Build and start the image in
+    the row that writes it.
