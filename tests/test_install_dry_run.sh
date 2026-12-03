@@ -81,6 +81,45 @@ cp swarm-job/jobs/sort-fruit-01/* swarm-job/jobs/port-01/ 2>/dev/null
 out=$(SWARM_TESTDB_PORT=5599 $D briefs/port-01.md --dry-run 2>&1); rc=$?
 expect "a brief with the configured port passes" 0 $rc "$out" "DRY RUN ok"
 
+# Brief lint: what Swarm is bound to refuse is refused before anything runs.
+lintcase() { # lintcase ID SED_EXPR: a copy of the sample brief as job ID, with SED_EXPR applied
+  sed "1s/.*/JOB: $1/;s/sort-fruit-01/$1/g;$2" briefs/sort-fruit-01.md > "briefs/$1.md"
+  mkdir -p "swarm-job/jobs/$1"; cp swarm-job/jobs/sort-fruit-01/* "swarm-job/jobs/$1/" 2>/dev/null; :
+}
+for c in "lint-sh-01|3. Run sh check.sh and keep its output." "lint-bash-01|3. Then bash tools/check.sh." \
+         "lint-dot-01|3. Run ./check.sh." "lint-n-01|3. Check the script with sh -n ci.sh first."; do
+  id=${c%%|*}; line=${c#*|}
+  lintcase "$id" "/^2\. /a\\
+$line
+"
+  out=$($D "briefs/$id.md" --dry-run 2>&1); rc=$?
+  expect "lint refuses STEPS that run a script: $line" 2 $rc "$out" "run a shell script"
+done
+for c in "lint-neg-01|3. Do not run sh check.sh: the controller runs it." "lint-neg-02|3. Never run ./check.sh yourself."; do
+  id=${c%%|*}; line=${c#*|}
+  lintcase "$id" "/^2\. /a\\
+$line
+"
+  out=$($D "briefs/$id.md" --dry-run 2>&1); rc=$?
+  expect "lint lets a negated script line pass: $line" 0 $rc "$out" "DRY RUN ok"
+  grep -qF "$line" "briefs/$id.md" && pass "the negated case really holds its line" || fail "negated case not applied: $line"
+done
+lintcase lint-pw-01 's#^Write the#Use postgres://app:s3cret@127.0.0.1/db and write the#'
+out=$($D briefs/lint-pw-01.md --dry-run 2>&1); rc=$?
+expect "lint refuses a URL with a literal password in the brief" 2 $rc "$out" "GOAL holds a URL with a literal password"
+n=1
+for ph in '{PW}' '${PW}' '$PW' '<password>' '[hidden:PW]'; do
+  lintcase "lint-ph-0$n" "s#^Write the#Use postgres://app:$ph@127.0.0.1/db and write the#"
+  out=$($D "briefs/lint-ph-0$n.md" --dry-run 2>&1); rc=$?
+  expect "lint lets a placeholder password pass: $ph" 0 $rc "$out" "DRY RUN ok"
+  grep -qF "app:$ph@" "briefs/lint-ph-0$n.md" && pass "the placeholder case really holds $ph" || fail "placeholder case not applied: $ph"
+  n=$((n + 1))
+done
+lintcase lint-file-01 ''
+echo 'url = "postgres://app:s3cret@db/app"' >> swarm-job/jobs/lint-file-01/list.txt
+out=$($D briefs/lint-file-01.md --dry-run 2>&1); rc=$?
+expect "lint only warns about a password in a job file" 0 $rc "$out" "WARN: jobs/lint-file-01/list.txt holds a URL with a literal password"
+
 out=$(CLAUDE_SKILLS_DIR=$T/skills sh "$repo/adapters/claude-code/install.sh" 2>&1); rc=$?
 expect "Claude Code adapter installs into a given skills folder" 0 $rc "$out" "installed $T/skills/swarm-worker-kit/SKILL.md"
 grep -q "{{KIT_REPO}}" "$T/skills/swarm-worker-kit/SKILL.md" && fail "adapter left {{KIT_REPO}} unfilled" || pass "adapter fills the repository path"

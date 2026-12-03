@@ -42,6 +42,37 @@ def check_paths(body, job, root):
         found.append(p)
     return set(found)
 
+# Brief lint. Both BLOCKED results of one 85-job project came from briefs Swarm's guard was bound to refuse.
+RUN_SCRIPT = re.compile(r"(?:^|[\s`(;&|])(?:(?:ba|z)?sh\s+(?:-[a-z]+\s+)*[\w./-]+\.sh\b|\./[\w./-]+\.sh\b)")
+NEGATED = re.compile(r"\b(never|do not|don't|not run|controller runs?)\b", re.I)
+# A literal password in a URL. Placeholders ({X}, ${X}, $X, <X>, [hidden:X]) are not passwords and pass.
+PASSWORD_DSN = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/:@'\"`]+:(?![{$<\[])[^\s/@'\"`{}$<>]+@")
+
+def lint_brief(got, root, files):
+    """Refuse what Swarm is bound to refuse; warn about what it may refuse.
+    Swarm refuses to run a shell script in autonomous mode, so STEPS must not ask for one (the controller runs it).
+    Swarm shows a secret it reads as [hidden:NAME] and refuses any write that would contain that placeholder (a job
+    whose input carried an example DSN with a password could not write the config file it was asked for), so the
+    brief must hold no literal password. Job files only warn: Swarm does not hide every password-shaped string (short
+    fakes were written fine in 7 jobs), but a hidden one stops the job, so the controller decides."""
+    for line in got["## STEPS"].split("\n"):
+        if RUN_SCRIPT.search(line) and not NEGATED.search(line):
+            raise ValueError("STEPS make the worker run a shell script, which Swarm refuses in autonomous mode; "
+                             "the controller runs scripts: " + json.dumps(line.strip()[:160]))
+    for name, body in got.items():
+        if PASSWORD_DSN.search(body):
+            raise ValueError("%s holds a URL with a literal password; Swarm hides it and refuses to write it" % name)
+    warnings = []
+    for rel in sorted(files):
+        p = os.path.join(root, rel)
+        if not os.path.isfile(p) or os.path.islink(p) or os.path.getsize(p) > 1048576:
+            continue
+        with open(p, encoding="utf-8", errors="replace") as fh:
+            if PASSWORD_DSN.search(fh.read()):
+                warnings.append("WARN: %s holds a URL with a literal password; if Swarm hides it, any write of that "
+                                "value is refused; prefer a variable name or placeholder" % rel)
+    return warnings
+
 def check_brief(path, template, root):
     with open(path, "rb") as f:
         data = f.read(65537)
@@ -60,8 +91,11 @@ def check_brief(path, template, root):
     for h in ("## FORBIDDEN", "## REPORT"):
         if got[h] != want[h]:
             raise ValueError(h + " differs from the template")
-    check_paths(got["## INPUTS"], job.group(1), root)
-    return data, job.group(1), check_paths(got["## ALLOWED PATHS"], job.group(1), root)
+    inputs = check_paths(got["## INPUTS"], job.group(1), root)
+    allowed = check_paths(got["## ALLOWED PATHS"], job.group(1), root)
+    for w in lint_brief(got, root, inputs | allowed):
+        print(w)
+    return data, job.group(1), allowed
 
 def entry(full):  # [kind, size, mode, sha256 or link target, hard links]
     try:
