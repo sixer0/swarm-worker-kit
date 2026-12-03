@@ -1,0 +1,15 @@
+{
+  "_comment": "Copy to <kit home>/kit.config.json (install.sh does this once) and edit. Keys starting with _ are ignored. No secrets belong here: the server password lives only in swarm-bridge/.password.",
+  "server": {"host": "127.0.0.1", "port": 47610, "user": "opencode"},
+  "monitor": {"port": 47611},
+  "models": {
+    "_how": "tier -> the provider/model id Swarm lists with `swarm models`. Leave a tier empty to forbid it.",
+    "thinker": "my-provider/thinker",
+    "worker": "my-provider/worker",
+    "worker-fast": "my-provider/worker-fast"
+  },
+  "profiles": {"build": "Swarm Build", "swarm-coder": "Swarm Coder"},
+  "gate_dir": "",
+  "watch_extra": [],
+  "hang_minutes": 15
+}

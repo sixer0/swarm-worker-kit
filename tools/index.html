@@ -1,0 +1,117 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Swarm monitor</title>
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#f3f4f6,#0f1216);--panel:light-dark(#ffffff,#171b21);--panel2:light-dark(#f8f9fb,#1d222a);
+ --line:light-dark(#e2e5ea,#2a303a);--text:light-dark(#1c2027,#e6e9ee);--muted:light-dark(#646d7a,#8d97a6);
+ --ok:light-dark(#137a4b,#41c98a);--okbg:light-dark(#e6f5ee,#123326);--warn:light-dark(#8a5d00,#e8b13f);--warnbg:light-dark(#fdf4e1,#352a10);
+ --err:light-dark(#b42323,#ff7a7a);--errbg:light-dark(#fdeaea,#3a1717);--acc:light-dark(#2f62c9,#6c9cff);--accbg:light-dark(#e9effc,#1a2540);
+ --r:10px;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}html,body{margin:0}body{font:14px/1.5 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text)}
+button{font:inherit;color:inherit}
+/* top bar */
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px}
+.logo{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--acc),var(--ok))}
+.spacer{flex:1}.upd{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}.dot.run{background:var(--warn);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.35}}
+/* alert */
+#alert{display:none;margin:14px 20px 0;padding:12px 16px;border-radius:var(--r);background:var(--errbg);color:var(--err);border:1px solid var(--err);font-weight:600}
+#alert small{display:block;font-weight:400;margin-top:2px}
+#alert .cmd{display:flex;gap:8px;align-items:center;margin-top:8px;padding:6px 6px 6px 12px;border-radius:8px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-weight:400}
+#alert .cmd code{flex:1;font:12px var(--mono);overflow-wrap:anywhere}
+#alert .copy{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:4px 12px;cursor:pointer;font-weight:600}
+/* status tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px 20px 0}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.tile .dot{margin-top:6px;width:10px;height:10px}.tile b{display:block;font-size:12px;font-weight:500;color:var(--muted)}.tile span{font-weight:600}
+.tile small{display:block;color:var(--muted);font-size:12px}
+/* layout */
+main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:14px 20px 40px;align-items:start}
+main>section,main>aside{min-width:0}.jobhead>div{min-width:0}.jobhead .sub{overflow-wrap:anywhere}
+aside{position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+aside .head{padding:10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+aside input,aside select{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:inherit;font:inherit}aside select{margin-bottom:8px;font-weight:600}
+.proj{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:var(--accbg);color:var(--acc);margin-left:6px}
+.group{padding:8px 12px 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.job{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;background:none;padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.job:hover{background:var(--panel2)}.job.on{background:var(--accbg);border-left-color:var(--acc)!important}
+.job.ok{border-left-color:var(--ok)}.job.warn{border-left-color:var(--warn)}.job.err{border-left-color:var(--err)}.job.run{border-left-color:var(--warn)}
+.job .name{display:flex;justify-content:space-between;gap:8px;font-weight:550}.job .meta{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;white-space:nowrap;background:var(--panel2);color:var(--muted)}
+.badge.ok{background:var(--okbg);color:var(--ok)}.badge.warn,.badge.run{background:var(--warnbg);color:var(--warn)}.badge.err{background:var(--errbg);color:var(--err)}
+/* job panel */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.jobhead{padding:16px 18px;display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line)}
+.jobhead h2{margin:0;font-size:18px}.jobhead .sub{color:var(--muted);font-size:12px}
+.stats{display:flex;flex-wrap:wrap}
+.stat{flex:1 1 140px;padding:10px 14px;border-right:1px solid var(--line)}.stat:last-child{border-right:0}.stat b{display:block;font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.stat span{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.stat.warn span{color:var(--warn)}.stat.err span{color:var(--err)}
+.note{margin:0;padding:10px 18px;border-top:1px solid var(--line);font-size:13px}.note.err{color:var(--err);background:var(--errbg)}
+.note pre{margin:4px 0 0;font:12px/1.4 var(--mono);white-space:pre-wrap}
+.tabs{display:flex;gap:4px;padding:8px 10px;border-top:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:6px 12px;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:550}
+.tabs button.on{background:var(--accbg);color:var(--acc)}.tabs .count{font-weight:400;margin-left:4px}
+#todo:empty{display:none}#todo{margin-top:12px;padding:10px 14px}
+#todo div{font-size:13px}
+/* timeline */
+#log{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.msg{padding:12px 14px}.msg .who{font-size:12px;color:var(--muted);margin-bottom:4px;display:flex;gap:8px}
+.msg .body{white-space:pre-wrap;overflow-wrap:anywhere}
+.report{border-color:var(--ok)}.report.warn{border-color:var(--warn)}.report.err{border-color:var(--err)}
+.report .body{font:13px/1.5 var(--mono)}
+details.tool{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+details.tool>summary{list-style:none;display:flex;gap:10px;align-items:center;padding:7px 12px;cursor:pointer;font-size:13px}
+details.tool>summary::-webkit-details-marker{display:none}
+details.tool[open]>summary{border-bottom:1px solid var(--line)}
+.tname{font-weight:600;font-family:var(--mono);font-size:12px;min-width:56px}.ttitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.ttime{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+details.tool.err{border-color:var(--err)}details.tool.err .tname{color:var(--err)}
+details.fold{border:1px dashed var(--line);border-radius:8px;padding:0 12px}details.fold>summary{cursor:pointer;color:var(--muted);font-size:12px;padding:7px 0}
+pre{margin:0;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;font:12px/1.45 var(--mono)}
+pre.in{color:var(--muted);border-bottom:1px solid var(--line)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+/* gate table */
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:500;background:var(--panel2)}
+td code{font:12px var(--mono);overflow-wrap:anywhere}td.t{white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
+tr.bad td{background:var(--errbg)}
+.pager{display:flex;align-items:center;gap:6px;padding:8px 10px;position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line)}
+.pager .pg{border:1px solid var(--line);background:var(--panel2);border-radius:6px;padding:2px 10px;cursor:pointer;font-weight:600}.pager .pg:disabled{opacity:.4;cursor:default}
+.pager .pginfo{flex:1;text-align:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pager .pgsize{width:auto!important;margin:0!important;padding:3px 6px!important;font-size:12px;font-weight:500!important}
+/* page switch + missions */
+.mbar{display:flex;gap:10px;padding:10px;flex-wrap:wrap}.mbar select,.mbar input{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:inherit;font:inherit}.mbar select{font-weight:600}.mbar input{flex:1;min-width:220px}
+.pages{display:flex;gap:4px}.pages a{padding:5px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:600;font-size:13px}.pages a.on{background:var(--accbg);color:var(--acc)}
+#missionsView{padding:14px 20px 40px;display:flex;flex-direction:column;gap:16px}
+#missionsView[hidden],#jobsView[hidden]{display:none!important}
+.mhead{padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}.mhead h2{margin:0;font-size:17px;flex:1;min-width:240px}
+.bar{height:10px;border-radius:99px;background:var(--panel2);overflow:hidden;display:flex;margin:12px 18px 4px}.bar i{display:block;height:100%}
+.bar .done{background:var(--ok)}.bar .running{background:var(--warn)}.bar .needs-review,.bar .blocked{background:var(--err)}
+.mcounts{display:flex;gap:8px;flex-wrap:wrap;padding:6px 18px 12px;font-size:12px;color:var(--muted)}
+.waves{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding:0 18px 16px}
+.wave{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px}.wave b{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.row{display:flex;gap:6px;align-items:center;padding:5px 7px;margin-bottom:4px;border-radius:6px;background:var(--panel);border-left:3px solid var(--line);font-size:12px;cursor:default}
+.row.done{border-left-color:var(--ok)}.row.running{border-left-color:var(--warn)}.row.needs-review,.row.blocked{border-left-color:var(--err)}.row.dropped{opacity:.5}
+.row .rid{font:600 12px var(--mono);min-width:28px}.row .rt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .rj{color:var(--muted);font-variant-numeric:tabular-nums}
+.mfind{padding:0 18px 14px;font-size:13px}.mfind div{padding:4px 0;border-top:1px solid var(--line)}
+@media(max-width:900px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}main{grid-template-columns:1fr}aside{position:static;max-height:none}}
+</style>
+<div class="top"><div class="brand"><div class="logo"></div>Swarm monitor</div><span class="live"><span class="dot" id="conn-dot"></span><span id="conn">connecting</span></span><nav class="pages"><a href="#jobs" id="pg-jobs">Jobs</a><a href="#missions" id="pg-missions">Missions</a></nav><div class="spacer"></div><span class="upd" id="time"></span></div>
+<div id="alert"></div>
+<div id="jobsView">
+<section class="tiles">
+ <div class="tile"><span class="dot" id="d-auto"></span><div><b>Autonomous mode</b><span id="v-auto">…</span><small id="s-auto"></small></div></div>
+ <div class="tile"><span class="dot" id="d-busy"></span><div><b>Jobs running</b><span id="v-busy">…</span><small id="s-busy"></small></div></div>
+ <div class="tile"><span class="dot" id="d-wait"></span><div><b>Waiting for you</b><span id="v-wait">…</span><small id="s-wait"></small></div></div>
+ <div class="tile"><span class="dot" id="d-last"></span><div><b>Last finished job</b><span id="v-last">…</span><small id="s-last"></small></div></div>
+</section>
+<main>
+ <aside><div class="head"><select id="proj" aria-label="Project"></select><input id="q" placeholder="Filter jobs" aria-label="Filter jobs"></div><div id="nav"></div></aside>
+ <section><div class="card" id="panel"><div class="empty">Choose a job on the left.</div></div><div class="card" id="todo"></div><div id="log"></div></section>
+</main>
+</div>
+<section id="missionsView" hidden></section>
+<script src="/app.js"></script>
