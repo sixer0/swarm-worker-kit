@@ -122,3 +122,7 @@ monitor with a stub job server (this one needs permission to listen on 127.0.0.1
 
 Measured on one person's machine with Swarm 1.4 to 1.19 and three local models. The numbers in `docs/` are from
 those runs; treat them as a starting point and re-measure on yours.
+
+## Licence
+
+MIT, see `LICENSE`. Swarm itself is not part of this repository and keeps its own licence.
