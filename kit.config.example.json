@@ -16,5 +16,11 @@
     "_how": "the throwaway Postgres testdb.sh runs for database jobs (127.0.0.1 only, data in memory, no password). The port is also filled into every brief's FORBIDDEN block.",
     "port": 5435,
     "image": "pgvector/pgvector:pg17"
+  },
+  "judge": {
+    "_how": "judge_draft.py and judge_coder.py: the command profile (rust is built in; add others under profiles, see tools/judge_common.py) and file patterns never copied into a judge copy, such as config files that hold secrets.",
+    "profile": "rust",
+    "ignore": [],
+    "profiles": {}
   }
 }

@@ -30,6 +30,9 @@ DEFAULTS = {
     "hang_minutes": 15,
     # the throwaway test database (testdb.sh): its own container, 127.0.0.1 only, data in memory
     "testdb": {"port": 5435, "image": "pgvector/pgvector:pg17"},
+    # judge_draft.py / judge_coder.py: the command profile (built in: rust; more in "profiles", see judge_common.py)
+    # and extra file patterns never copied into a judge copy (config files that hold secrets)
+    "judge": {"profile": "rust", "ignore": [], "profiles": {}},
 }
 
 # Placeholders in brief_template.md that come from the settings, not from the brief writer.
