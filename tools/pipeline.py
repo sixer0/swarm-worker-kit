@@ -15,7 +15,9 @@ QUEUE.json (the controller edits it while the pipeline runs; it is re-read every
         {"brief": "briefs/<id>.md", "agent": "swarm-coder", "project": "my-project",
          "task": "plain words", "after": ["<id>", ...],            # optional: start only after these ended ok
          "model": "worker",                                         # optional: thinker | worker | worker-fast (kit.config.json)
-         "warm_from": "/path/to/project/target", "target_dir": "/tmp/swarm-cargo-x"}  # optional
+         "warm_from": "/path/to/project/target", "target_dir": "/tmp/swarm-cargo-x",  # optional
+         "gate": "gates/<id>",                     # optional: start only once this file exists (controller's approval)
+         "on_end": ["python3", "-I", "swarm-bridge/judge_draft.py", "...", "{job}", "{evidence}"]}  # optional
       ]
     }
 
@@ -27,8 +29,11 @@ The pipeline adds only scheduling. Every event is one line in pipeline/<name>/ev
     WAIT load <x> above <max>
     BLOCKED <id> after <id> ended <word>        (a dependency did not end ok: the job is never started)
     STOP <reason>      (no new job starts; running jobs finish)
-    DRAINED            (closed, nothing running, nothing startable)
+    GATED <id> waits for <gate>                 (once; the job starts within 3 s of the gate file appearing)
+    ONEND <id> started | ok | failed (<code>)   (the job's on_end hook, run in the background after its END)
+    DRAINED            (closed, nothing running, no hook running, nothing startable)
     AFTER <command> ok|failed (<code>), see after_wave.log    (one per after_wave command, after DRAINED)
+A gated job that never gets its gate keeps a closed queue from draining: remove it from the queue to give up.
 A HANG, WRONG PROFILE, REFUSED, REFUSAL IGNORED or STOP result stops new starts: the user or the
 controller decides before anything else runs. The pipeline never kills, restarts or aborts a job.
 A warm target is cloned with `cp -c -R` (an APFS clone on macOS: instant, no space; elsewhere `cp -R --reflink=auto`)
@@ -61,6 +66,7 @@ def main():
         print("%s %s" % (stamp, line), flush=True)
 
     running, ended, stopped, last_wait = {}, {}, None, 0.0
+    hooks, gated = {}, set()  # on_end processes still running; jobs already reported as waiting on a gate
     emit("PIPELINE %s width %s from %s" % (name, q.get("width"), queue_path))
     while True:
         q = load(queue_path) or q
@@ -76,9 +82,18 @@ def main():
             ended[jid] = word
             del running[jid]
             emit("END %s %s %s" % (jid, word, ev))
+            start_hook(jobs.get(jid, {}), jid, word, ev, home, out, hooks, emit)
             if word.startswith(STOP_WORDS) and not stopped:
                 stopped = "%s ended %s" % (jid, word)
                 emit("STOP " + stopped)
+
+        for jid, (proc, log) in list(hooks.items()):
+            if proc.poll() is None:
+                continue
+            log.close()
+            del hooks[jid]
+            emit("ONEND %s %s" % (jid, "ok" if proc.returncode == 0 else
+                                  "failed (%s), see %s.on_end.log" % (proc.returncode, jid)))
 
         for jid, j in jobs.items():
             if jid in ended or jid in running:
@@ -88,8 +103,20 @@ def main():
                 ended[jid] = "BLOCKED"
                 emit("BLOCKED %s after %s ended %s" % (jid, bad[0], ended[bad[0]]))
 
-        startable = [jid for jid, j in jobs.items() if jid not in ended and jid not in running
-                     and all(ended.get(a) == "ok" for a in j.get("after", []))]
+        startable = []
+        for jid, j in jobs.items():
+            if jid in ended or jid in running or not all(ended.get(a) == "ok" for a in j.get("after", [])):
+                continue
+            gate = gate_path(j, home)
+            if gate is False:
+                ended[jid] = "BLOCKED"
+                emit("BLOCKED %s: gate must be a relative path under gates/" % jid)
+            elif gate and not os.path.isfile(gate):
+                if jid not in gated:
+                    gated.add(jid)
+                    emit("GATED %s waits for %s" % (jid, j["gate"]))
+            else:
+                startable.append(jid)
         while startable and not stopped and len(running) < width:
             la = os.getloadavg()[0]
             if la > load_max:
@@ -112,12 +139,44 @@ def main():
             emit("START %s %s" % (jid, j.get("model", "default")))
             time.sleep(2)  # dispatch.py names evidence folders by the second
 
-        if not running and (q.get("closed") or stopped):
+        waiting = [jid for jid in gated if jid in jobs and jid not in ended and jid not in running]
+        if not running and not hooks and (stopped or q.get("closed") and not waiting):
             left = [jid for jid in jobs if jid not in ended]
             emit("DRAINED%s" % (" (not started: %s)" % ", ".join(left) if left else ""))
             after_wave(q, home, out, emit)
             return 1 if stopped else 0
         time.sleep(3)
+
+
+def gate_path(j, home):
+    """None: no gate. False: a gate outside gates/. Else the file whose existence lets the job start. The controller
+    writes the file (for example after approving a drafted spec), so a coder can be staged before its spec exists."""
+    g = j.get("gate")
+    if not g:
+        return None
+    if not isinstance(g, str) or os.path.isabs(g) or ".." in g.split("/") or not g.startswith("gates/"):
+        return False
+    return os.path.join(home, g)
+
+
+def start_hook(j, jid, word, ev, home, out, hooks, emit):
+    """Start the job's on_end argv in the background ({job}, {word}, {evidence} filled in), so judging a finished job
+    never holds up the next start. No shell. Runs whatever the result word: the hook decides what to do with it."""
+    argv = j.get("on_end")
+    if not argv:
+        return
+    if not (isinstance(argv, list) and all(isinstance(a, str) for a in argv)):
+        emit("ONEND %s skipped: on_end is not an argv list" % jid)
+        return
+    argv = [a.replace("{job}", jid).replace("{word}", word).replace("{evidence}", ev or "") for a in argv]
+    log = open(os.path.join(out, jid + ".on_end.log"), "w")
+    try:
+        hooks[jid] = (subprocess.Popen(argv, cwd=home, stdout=log, stderr=subprocess.STDOUT,
+                                       stdin=subprocess.DEVNULL), log)
+        emit("ONEND %s started" % jid)
+    except OSError as e:
+        log.close()
+        emit("ONEND %s failed to start: %s" % (jid, type(e).__name__))
 
 
 def after_wave(q, home, out, emit):

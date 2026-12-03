@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline test of tools/pipeline.py against a stub dispatcher: width, refill, after, STOP, queue edits mid-run,
-model passthrough, after_wave commands. Needs no Swarm. Run: python3 -I tests/test_pipeline.py"""
+model passthrough, after_wave commands, gates and on_end hooks. Needs no Swarm. Run: python3 -I tests/test_pipeline.py"""
 import json, os, shutil, subprocess, sys, tempfile, time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -183,6 +183,65 @@ def t_after_wave():
     shutil.rmtree(home)
 
 
+def t_gate():
+    home = setup()
+    gate_t = {}
+
+    def open_gate():
+        time.sleep(6)  # the gated job must still be waiting here
+        os.makedirs(os.path.join(home, "gates"), exist_ok=True)
+        open(os.path.join(home, "gates", "coder"), "w").close()
+        gate_t["t"] = time.time()
+    q = write_queue(home, "gate", {"name": "gate", "width": 4, "load_max": 1000, "closed": True,
+                                   "jobs": [{"brief": brief(home, "drafter", sleep=1)},
+                                            {"brief": brief(home, "coder", sleep=1), "gate": "gates/coder"},
+                                            {"brief": brief(home, "outside", sleep=1), "gate": "../gates/x"},
+                                            {"brief": brief(home, "abs", sleep=1), "gate": "/tmp/x"}]})
+    rc, out, rows = run(home, q, during=open_gate)
+    s = started(rows)
+    check("gate: GATED line written once", out.count("GATED coder waits for gates/coder") == 1, out)
+    coder_start = next((r["t"] for r in rows if r["job"] == "coder" and r["what"] == "start"), None)
+    check("gate: the job starts only after the gate file appears", coder_start is not None and "t" in gate_t
+          and coder_start >= gate_t["t"], (coder_start, gate_t))
+    check("gate: it starts within a few seconds of the gate", coder_start is not None and coder_start - gate_t.get("t", 0) < 8,
+          (coder_start, gate_t))
+    check("gate: the closed queue did not drain while the gate was shut",
+          out.index("DRAINED") > out.index("START coder") if "START coder" in out else False, out)
+    check("gate: a gate outside gates/ is BLOCKED", "BLOCKED outside: gate must be a relative path under gates/" in out, out)
+    check("gate: an absolute gate is BLOCKED", "BLOCKED abs: gate must be a relative path under gates/" in out, out)
+    check("gate: blocked gated jobs never start", "outside" not in s and "abs" not in s, s)
+    check("gate: exit 0 after DRAINED", rc == 0, rc)
+    shutil.rmtree(home)
+
+
+def t_on_end():
+    home = setup()
+    py = sys.executable
+    hook_ok = [py, "-c", "import sys, time; time.sleep(3); open('hook-' + sys.argv[1] + '.txt', 'w').write(' '.join(sys.argv[1:]))",
+               "{job}", "{word}", "{evidence}"]
+    hook_bad = [py, "-c", "import sys; sys.exit(4)"]
+    q = write_queue(home, "hook", {"name": "hook", "width": 2, "load_max": 1000, "closed": True,
+                                   "jobs": [{"brief": brief(home, "good", sleep=1), "on_end": hook_ok},
+                                            {"brief": brief(home, "bad", sleep=1), "on_end": hook_bad},
+                                            {"brief": brief(home, "odd", sleep=1), "on_end": "sh judge.sh"}]})
+    rc, out, rows = run(home, q)
+    check("on_end: ONEND started after END", "ONEND good started" in out and out.index("END good") < out.index("ONEND good started"), out)
+    check("on_end: ONEND ok when the hook exits 0", "ONEND good ok" in out, out)
+    path = os.path.join(home, "hook-good.txt")
+    got = open(path).read() if os.path.exists(path) else ""
+    check("on_end: {job} {word} {evidence} filled in, cwd the kit home",
+          got == "good ok /nonexistent/evidence/good/20260101T000000Z", got)
+    check("on_end: a failing hook gives ONEND failed with its code", "ONEND bad failed (4), see bad.on_end.log" in out, out)
+    check("on_end: a string hook is skipped, never run through a shell", "ONEND odd skipped: on_end is not an argv list" in out, out)
+    check("on_end: DRAINED waits for running hooks", "DRAINED" in out and out.index("ONEND good ok") < out.index("DRAINED"), out)
+    odd_start = next((r["t"] for r in rows if r["job"] == "odd" and r["what"] == "start"), None)
+    hook_done = os.path.getmtime(path) if os.path.exists(path) else 0
+    check("on_end: the hook does not hold up the next start", odd_start is not None and odd_start < hook_done,
+          (odd_start, hook_done))
+    check("on_end: exit 0", rc == 0, rc)
+    shutil.rmtree(home)
+
+
 def t_bad_name():
     home = setup()
     q = write_queue(home, "bad", {"name": "Bad Name!", "jobs": []})
@@ -192,7 +251,7 @@ def t_bad_name():
 
 
 if __name__ == "__main__":
-    for t in (t_width_refill, t_after, t_stop, t_queue_edit, t_after_wave, t_bad_name):
+    for t in (t_width_refill, t_after, t_stop, t_queue_edit, t_after_wave, t_gate, t_on_end, t_bad_name):
         print("--", t.__name__)
         t()
     print("pipeline tests: %s" % ("ALL PASS" if not FAILS else "%d FAILED: %s" % (len(FAILS), ", ".join(FAILS))))
