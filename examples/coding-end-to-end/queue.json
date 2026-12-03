@@ -1,0 +1,10 @@
+{
+ "name": "duration-demo",
+ "width": 8,
+ "load_max": 14.0,
+ "closed": true,
+ "jobs": [
+  {"brief": "briefs/duration-parse-fix-coder-1.md", "agent": "swarm-coder", "model": "thinker",
+   "project": "kit-examples", "task": "Fix the duration parser for combined units"}
+ ]
+}

@@ -114,6 +114,7 @@ sh tests/run_all.sh
 ```
 
 Runs without Swarm: the pipeline against a stub dispatcher (width, refill, `after`, STOP, queue edits mid-run),
+both examples staged and dry-run,
 `dispatch.py --dry-run` and its refusals, an install into a temporary home, and `check_bridge.sh` against the real
 monitor with a stub job server (this one needs permission to listen on 127.0.0.1).
 
