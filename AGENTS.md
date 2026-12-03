@@ -72,7 +72,9 @@ choose -> stage -> pre-flight -> pipeline -> judge each END -> review rounds (ma
    `cd <home> && python3 -I -W ignore swarm-bridge/pipeline.py queues/<name>.json`.
    Watch `pipeline/<name>/events.log`; each END line is one finished job (section 3).
 5. **Judge each END at once**, in this order:
-   1. The result word: HANG, WRONG PROFILE, NO REPORT, REFUSAL IGNORED, REFUSED, CHECK or ok. "ok" says nothing
+   1. The result word: HANG, WRONG PROFILE, NO REPORT, REFUSAL IGNORED, REFUSED, FALSE REFUSAL, CHECK or ok.
+      FALSE REFUSAL: the report claims a refusal that no tool result shows; return the job and confirm in Swarm's
+      decision log before believing any claimed limit (`docs/troubleshooting.md`). "ok" says nothing
       about the work; it means the job ended, the report has its five fields and every change was ALLOWED.
    2. `evidence/<id>/<UTC>/changes.txt`: every line that is not ALLOWED. OTHER-JOB lines are sibling jobs in a
       parallel run; SWARM-OWN lines are Swarm's own housekeeping. Check first whether you caused an OUTSIDE line.
@@ -128,12 +130,15 @@ A verifier's report is evidence, not a verdict. Acceptance stays with you.
 - `after_wave`: argv lists (no shell) run once after DRAINED, also after a STOP drain, from the kit home, 600 s
   each; output in `pipeline/<name>/after_wave.log`, one `AFTER` line each. Typical: the progress-board refresh
   (`mission_snapshot.py`) and `testdb.sh sweep <prefix>` per database job. A failure does not stop the next one.
+- `gate`: `gates/<file>`; the job starts only once that file exists (write it when you approve, e.g. a drafted spec).
+- `on_end`: argv list run in the background after the job's END, `{job}` `{word}` `{evidence}` filled in; typical:
+  `judge_draft.py` for a drafter, `judge_coder.py` for a coder (`docs/workflow.md` step 6a).
 
 pipeline.py writes one line per event to `pipeline/<name>/events.log`:
-`START`, `END <id> <word> <evidence>`, `WAIT`, `BLOCKED`, `STOP`, `DRAINED`, `WARM`, `AFTER`. HANG, WRONG PROFILE, REFUSED,
+`START`, `END <id> <word> <evidence>`, `WAIT`, `BLOCKED`, `STOP`, `DRAINED`, `WARM`, `AFTER`, `GATED`, `ONEND`. HANG, WRONG PROFILE, REFUSED,
 REFUSAL IGNORED or STOP stops new starts; running jobs finish; nothing is killed.
 
-**Watching it without special tools:** `tail -F <home>/pipeline/<name>/events.log | grep --line-buffered -E 'END|STOP|BLOCKED|DRAINED|AFTER'`.
+**Watching it without special tools:** `tail -F <home>/pipeline/<name>/events.log | grep --line-buffered -E 'END|STOP|BLOCKED|DRAINED|AFTER|GATED|ONEND'`.
 If your harness has an event monitor (Claude Code's Monitor tool, a file watcher), arm it on that file with that
 filter so each END wakes you. Do not poll in a sleep loop.
 

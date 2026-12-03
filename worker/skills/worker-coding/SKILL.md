@@ -36,6 +36,10 @@ Test traps seen again and again in database and process tests (each one failed a
 - an argument that starts with `-` is read as a flag by a command-line parser: put `--` before it
 - clean up in a way that also runs when an assertion fails, and kill and reap every child process you start
 - never run a shell script or `sh -n` yourself: Swarm refuses it in autonomous mode; say in the report that the controller should run it
+- one command per call: run create, migrate and test as separate calls, not chained with `&&`, so each result is read on its own
+- when you apply a mutant or any temporary edit to check your test, restore the file before your next step, and check the restore (your implementation must be the checked version when you finish)
+- never run `python -c` or `python3 -c` (or any interpreter with inline code): Swarm refuses it and the job stops; check a JSON file or count text by reading it, or with grep
+- write the files you must deliver (STEP.md, JUDGE.json, the report's facts) before optional extra checks, so a refused check at the end costs nothing
 
 The test database (only when STEPS name it): a throwaway Postgres on 127.0.0.1, user swarm, no password, nothing real in it. STEPS give its address, your database prefix, the migrate command and the name of the DSN variable.
 - make your own fresh database for each test file: `psql <address>/swarm -c "CREATE DATABASE <name>"`, where <name> starts with your prefix and holds only a-z, 0-9 and _

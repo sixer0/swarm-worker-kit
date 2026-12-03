@@ -48,7 +48,8 @@ a job folder by accident. Before blaming the worker for an OUTSIDE line, check w
 | WRONG PROFILE | Swarm fell back to the default agent (unknown `--agent`) | fix the queue; the job did not run as asked |
 | NO REPORT | the final message lacks the five report fields; often the output limit (thinking too long) | dispatch.py retries once when nothing changed; then split the job (≤ 6 rules) |
 | REFUSAL IGNORED | a call was refused and the worker went on, or did not report BLOCKED | return the job, even when the answer is right |
-| REFUSED | a call was refused and the worker stopped correctly | find out why: the gate record, `mode_check.py`, the refused call |
+| REFUSED | a call was refused and the worker stopped correctly (including Swarm's secret filter: a tool error starting "Not written:" or holding `[hidden:NAME]`) | find out why: the gate record, `mode_check.py`, the refused call |
+| FALSE REFUSAL | the report (BLOCKED or PARTIAL) claims a refusal, but no tool result was refused and no permission denied | return the job; confirm in the decision log (below); never turn the claim into a lesson |
 | CHECK | the job ended but something is not ALLOWED or the path watch saw changes | read `changes.txt` line by line |
 | ok | ended, report form right, all changes ALLOWED | now judge the work |
 
@@ -70,3 +71,22 @@ port in that one line.
 
 Set the tier's id in `<home>/kit.config.json` under `"models"` (`swarm models` lists the ids). A tier left empty is
 not allowed.
+
+## Confirm a refusal in Swarm's decision log
+
+A worker's report is not evidence that Swarm refused anything: in one wave 3 of 12 reports described refusals that
+never happened. Swarm writes every gate decision of a session to its decision log:
+
+    <state dir>/swarm/autonomy/<session>.jsonl
+
+`<state dir>` is Swarm's state folder (on macOS under `~/Library/Application Support/<app id>/`; elsewhere
+`~/.local/share` or `~/.config`). `kit.config.json` `gate_dir` names the folder when it is not found by itself
+(`python3 -I swarm-bridge/kitconf.py get gate_dir`), and the monitor shows the same records per session. The session
+id is on dispatch.py's `JOB` line and in `run.json`.
+
+1. Find the call the report names, by tool and time, in that session's file.
+2. A real refusal is a line for that call whose decision is not `allow`, with a `decidedBy`.
+   `decidedBy = system:shipped_rule` is a rule Swarm ships (class X): it holds in autonomous mode and the brief must
+   route around it (the controller runs the step). Other `decidedBy` values name the setting or consent that refused.
+3. `allow` for that call, or no line for it, means the call was not refused. With dispatch.py's FALSE REFUSAL word
+   this is the usual case: return the job, and do not record the claimed limit anywhere.

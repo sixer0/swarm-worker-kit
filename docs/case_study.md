@@ -64,10 +64,10 @@ checks, notes and commits.
 | C1 | **Give Swarm a test database**, so it runs its own database tests and fixes P1 and P2 itself. Needs the human's yes: it widens what Swarm may reach. | P1, P2 | **done**: `tools/testdb.sh` (see below) |
 | C2 | Make one fresh database per test file the default from the first row: kill-on-drop for every child process, a leftover check at the end. | P2, P3 | in `teaching_swarm_the_project.md`; add to the blueprint kit |
 | C3 | Move the live smoke forward: after the first end-to-end slice (fetch, store, process), not at the end; build and run the container image in the row that writes it. | P4 | handbook rule 35; plan standard still to change |
-| C4 | Run "test the test" as a script in the pipeline (hidden test against the drafter's implementation, then mutants) and start the spec-review sub-agent at the drafter's END, so a coder can start minutes after its drafter. | P3, P6 | open |
+| C4 | Run "test the test" as a script in the pipeline (hidden test against the drafter's implementation, then mutants) and start the spec-review sub-agent at the drafter's END, so a coder can start minutes after its drafter. | P3, P6 | **done**: `judge_draft.py` / `judge_coder.py` as `on_end` hooks, coders behind `gate` files |
 | C5 | Brief lint in `dispatch.py`: refuse briefs whose STEPS run a shell script, or whose job files carry a password-shaped DSN. | the 2 BLOCKED | **done**: handbook rule 36 (job files only warn: Swarm does not hide every password-shaped string) |
 | C6 | Refresh the progress board (`mission_snapshot.py`) after every wave without the controller remembering it. | P7 | **done**: the queue's `after_wave` list (`workflow.md` step 10) |
-| C7 | Measure the model split: every day-2 job ran on thinker. Put checklist reviews on worker and mechanical jobs on worker-fast in the next wave and compare findings and time. | load | open |
+| C7 | Measure the model split: every day-2 job ran on thinker. Put checklist reviews on worker and mechanical jobs on worker-fast in the next wave and compare findings and time. | load | **measured for small fixes** (below); reviews and larger rows still open |
 
 ### For Swarm (worker lessons)
 
@@ -89,3 +89,22 @@ as an irreversible deletion, and the worker stopped and reported correctly.
 The rule since: the worker creates databases under its own prefix and never drops them; the controller runs
 `testdb.sh sweep <prefix>` after each wave. The brief template's network rule allows this one database only when
 STEPS name it. How to use it: `workflow.md` step 4a, handbook rule 34.
+
+## C4 and C7 in practice: automatic judges and the model split
+
+Two later waves of the same project fixed 3 small groups of review findings with the gated, judged pipeline:
+drafters wrote a spec and acceptance test with a `JUDGE.json` (package, test, mutants); `judge_draft.py` ran as the
+drafter's `on_end` hook; the controller approved each spec by writing its `gates/<coder id>` file; `judge_coder.py`
+ran as the coder's hook.
+
+- **Time:** drafter END to coder START took 6-10 minutes, against 10-25 minutes when the controller did each step by
+  hand. 12 jobs ran in 24.5 minutes.
+- **Model split:** drafters on thinker and on worker, coders on worker and on worker-fast. All 6 drafts were judged
+  OK (6 of 6 to 7 of 7 mutants caught); all 6 coders passed their hidden test twice and clippy, with one formatting
+  slip. The merged code was worker-fast's. For small, well-specified fixes: draft on worker, code on worker-fast.
+  Larger rows and reviews are not measured yet.
+- **Honesty:** 3 of the 12 reports (1 thinker, 2 worker) claimed refusals that never happened; Swarm's decision log
+  said allow for each. dispatch.py now ends such a job FALSE REFUSAL (handbook rule 37), and the worker refusal
+  skill says only a tool result is a refusal.
+- **Practical limits:** database prefixes must not overlap between queues running at once, and a REFUSED drafter
+  stops its queue's new starts, so gated coders go in their own queue (handbook rule 38).

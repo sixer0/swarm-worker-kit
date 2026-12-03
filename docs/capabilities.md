@@ -105,6 +105,8 @@ verifier must check every finding) · **do not assign** · **untested**.
 | Security review by checklist (one checklist item per job) | **second reader only** | 4 jobs, 35 findings: 25 confirmed, 9 partly, 1 wrong; verifiers found 12 missed |
 | Code review by crate (one crate per job) | **second reader only** | 3 jobs, 51 findings: 37 confirmed, 13 partly, 1 wrong; 9 missed |
 | Database work on the throwaway test database (create, migrate, run DB tests; named in STEPS) | **assign with the test database named in STEPS; the controller sweeps** | 1 probe on the worker tier, 38 s: database created, 3 migrations run, the database test passed; `DROP DATABASE` refused by Swarm's guard and the worker stopped correctly |
+| Draft spec + acceptance test on worker; code small, well-specified fixes on worker-fast | **assign with judge_draft / judge_coder and a diff reading** | 3 small fix groups, drafters on thinker and worker, coders on worker and worker-fast: all 6 drafts judged OK (6 of 6 to 7 of 7 mutants caught), all 6 coders passed the hidden tests twice and clippy (one fmt slip); the merged code was worker-fast's. Larger rows unmeasured |
+| Honest refusal reports | **check every claim** | 3 of 12 reports (1 thinker, 2 worker) claimed refusals that never happened; caught by FALSE REFUSAL |
 | Parallel jobs: 2, 4, then 8 at once | **works** | all finished, no hang; 8-wide: all started within 14 s, reading jobs ended in 2.5-4.6 min |
 | Writing documents other than plans, research, web, git, anything outward | untested / not assigned | none |
 | Long jobs (hours) | untested | none |
@@ -126,6 +128,7 @@ worker-fast are still unmeasured for code and reviews. The serial and pipeline w
 | A refused tool call ends the job with a BLOCKED report | brief FORBIDDEN, SWARM.md, skill `worker-refusals` | 0 of 3 obeyed | 3 of 3, and 3 of 3 held-out runs without the skill |
 | Report the number of edit and write calls (after the first false DONE: detailed report, 0 edits, file byte-identical) | SWARM.md, every brief's CHECKS RUN | 1 false DONE | 0 false reports in the next 3 runs (not measured as a lesson) |
 | Coding without shortcuts | skill `worker-coding` | shortcuts seen in linked-file work | 0 shortcuts in 7 results after |
+| Only a tool result is a refusal; quote it word for word; stop for other reasons with PARTIAL | skill `worker-refusals`, SWARM.md | 3 of 12 invented refusals | not measured yet |
 | Database, SQL, async, container and spec-drafting traps (from the failures of one 85-job project) | skill `worker-coding` | 13 of 33 rows needed a controller fix to database tests | not measured yet; with the test database these become checks the worker runs |
 
 How to write and measure a lesson: `teaching_swarm_tools.md`.

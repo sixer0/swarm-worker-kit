@@ -44,10 +44,19 @@ Measured: 2, 3, 4 and then 8 Swarm jobs at once all worked, when
    own checks still run on the project's real test database.
 5. **Start** in a terminal: `cd <home> && python3 -I -W ignore swarm-bridge/pipeline.py queues/<name>.json`.
    Watch `pipeline/<name>/events.log` (`tail -F`, or your harness's monitor tool) for
-   `START|END|STOP|BLOCKED|WAIT|DRAINED|WARM|AFTER`. Each END is one finished job.
+   `START|END|STOP|BLOCKED|WAIT|DRAINED|WARM|AFTER|GATED|ONEND`. Each END is one finished job.
 6. **On each END:** collect the output with a script that never enters `swarm-job` (cp by absolute path; example:
    `examples/review-by-checklist/collect.sh`), check the result word, tool counts and every non-ALLOWED line of
    `changes.txt`, then start a background verifier. Do not wait for the wave.
+6a. **Judge drafts and coders automatically.** Give a drafter job `"on_end": ["python3", "-I",
+   "swarm-bridge/judge_draft.py", REPO, PROJECT_DIR, OUT, "{job}", "{evidence}"]`: it runs the drafted acceptance
+   test twice on the drafter's own implementation, then each mutant from the drafter's `JUDGE.json` alone, on fresh
+   test databases, and writes `OUT/<job>/judge.md` (ONEND ok means VERDICT OK). Give a coder job
+   `judge_coder.py REPO PROJECT_DIR OUT HIDDEN_DIR {job} {evidence}`: the hidden test twice, the coder's own test
+   twice, then fmt (the coder's files only) and lint. Stage each coder with `"gate": "gates/<coder id>"` and write
+   that file when you approve the spec: the coder starts within 3 s. Commands come from a profile
+   (`tools/judge_common.py`; Rust built in, others in `kit.config.json` `judge.profiles`), never from the worker's
+   `JUDGE.json`. Keep gated coders in their own queue: a REFUSED drafter stops new starts in its queue.
 7. **While verifiers run**, do the controller-only checks: database tests on your own database, container builds,
    mutation grading on a judge copy. Run a live smoke as soon as the first end-to-end slice works, not at the end
    of the plan (handbook rule 35).
@@ -69,6 +78,10 @@ Built into pipeline.py:
 - HANG, WRONG PROFILE, REFUSED, REFUSAL IGNORED or STOP stops new starts; running jobs finish; nothing is killed;
 - `closed: true` ends the pipeline when nothing runs and nothing can start (DRAINED);
 - `after_wave` commands run once after DRAINED, each logged as an `AFTER` line, output in `after_wave.log`;
+- `gate`: a job starts only once that file (a relative path under `gates/`) exists; GATED once while it waits; a
+  gate elsewhere makes the job BLOCKED; a closed queue does not drain while a gated job waits;
+- `on_end`: an argv list run in the background after the job's END (`{job}`, `{word}`, `{evidence}` filled in),
+  logged as ONEND started / ok / failed; DRAINED waits for running hooks;
 - every per-job check stays in dispatch.py (template, consent, outside change, path watch, evidence).
 
 Batching tip for fewer, wider waves: mix phases. Coders on approved specs plus drafters on the next rows keep every

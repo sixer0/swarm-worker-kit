@@ -28,7 +28,7 @@ examples, controller prompts): `{{KIT_REPO}}`.
 | Need | In Claude Code |
 |---|---|
 | Run Swarm calls (loopback) | The Bash sandbox blocks loopback, so run `pipeline.py`, `dispatch.py` (not `--dry-run`), `mode_check.py` and `bridge.py` in a Terminal panel tab (`run_in_terminal`), never through sandboxed Bash |
-| Wake on each finished job | arm the Monitor tool on `<home>/pipeline/<name>/events.log` with the filter `START\|END\|STOP\|BLOCKED\|WAIT\|DRAINED\|WARM\|AFTER`; each END is one notification. Do not poll |
+| Wake on each finished job | arm the Monitor tool on `<home>/pipeline/<name>/events.log` with the filter `START\|END\|STOP\|BLOCKED\|WAIT\|DRAINED\|WARM\|AFTER\|GATED\|ONEND`; each END is one notification. Do not poll |
 | Verifier per finished job | an Agent call (general-purpose, `run_in_background: true`, session model, never downgraded) with `{{KIT_REPO}}/controller/verify_review_prompt.md` or `spec_review_prompt.md` |
 | Merge of a wave | one more background Agent call; spot-check its key claims yourself |
 | Hidden checks | the session scratchpad; record their sha256 |

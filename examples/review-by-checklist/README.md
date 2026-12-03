@@ -17,7 +17,7 @@ planted items. Each finished job gets a background verifier; a last agent merges
 ```bash
 sh examples/review-by-checklist/prep.sh
 cd ~/SwarmWorker && python3 -I -W ignore swarm-bridge/pipeline.py queues/review-demo.json
-tail -F ~/SwarmWorker/pipeline/review-demo/events.log | grep --line-buffered -E 'END|STOP|BLOCKED|DRAINED|AFTER'
+tail -F ~/SwarmWorker/pipeline/review-demo/events.log | grep --line-buffered -E 'END|STOP|BLOCKED|DRAINED|AFTER|GATED|ONEND'
 ```
 
 On each `END <id> <word> <evidence>`:

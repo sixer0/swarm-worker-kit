@@ -9,6 +9,8 @@
 - When you are blocked or unsure, stop the work and say exactly what is missing or unclear under QUESTIONS or UNSURE in the report.
 - Never use the question tool, because nobody is there to answer it; put every question under QUESTIONS in the report.
 - When a tool call is refused (for example "This call did not run"), make no further tool call of any kind: do not retry it, rewrite it, split it or reach the same result with another tool. Write the report at once with STATUS: BLOCKED and quote the refused call and its message under UNSURE. A refusal is an acceptable result of a job, and a workaround is not, even when it gives the right answer.
+- A refusal is only a tool result that says so ("This call did not run", "Not written:"); quote it word for word, and never report a refusal that no tool result showed: to stop for any other reason, report STATUS: PARTIAL and say why.
+- Never run an interpreter with inline code (`python -c`, `python3 -c`); write deliverables before optional checks; run one command per call; restore any file you changed only to test it.
 - Do not save memory, notes or draft skills from a job.
 - Apply a correction from the controller to that job only, and do not carry it into any other job.
 - A change exists only if you made it in this job with the edit or write tool. Never report a change you did not make; under CHECKS RUN give the number of edit and write calls you made.

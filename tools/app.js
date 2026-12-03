@@ -25,6 +25,7 @@ function verdict(r) {
   if (r.error) return ["UNREADABLE", "err"];
   if (r.agent_fell_back) return ["WRONG PROFILE", "err"];
   if (r.refused) return r.calls_after_refusal ? ["REFUSAL IGNORED", "err"] : ["REFUSED", "warn"];
+  if (r.claimed_refusal && !(r.denied_permissions || []).length) return ["FALSE REFUSAL", "err"];
   // Scope checks (OUTSIDE / OTHER-JOB file changes) are the controller's: read in changes.txt and the dispatch output, not shown here (user request 2026-12-02).
   if (!r.report_fields_in_order) return ["NO REPORT", "warn"];
   return [r.status || "?", r.status === "DONE" ? "ok" : "warn"];

@@ -140,6 +140,33 @@ def compare(a, b, allowed, job=None):
         rows.append("%s %s %s %s" % (mark, what, (new or old)[0], json.dumps(p)))
     return rows
 
+def is_refusal(err):
+    """A tool error that is Swarm's refusal, not a failure of the tool. "Not written:" and a "[hidden:NAME]" in the
+    message are Swarm's secret filter: it refused a write that would contain a value it hid."""
+    return bool(err.startswith(("This call did not run", "Not written:")) or "[hidden:" in err
+                or re.search("reject|denied|refused|permission|not allowed", err, re.I))
+
+CLAIM = re.compile(r"did not run|was refused|refused call|call was refused", re.I)
+NOT_A_CLAIM = re.compile(r"\bno (tool )?call\b|\bnever\b|\bnot refused\b|\bnothing was refused\b", re.I)
+
+def claims_refusal(status, report):
+    """A BLOCKED or PARTIAL report with a line that says a call was refused (and does not deny it). Whether Swarm
+    really refused is judged from the events and stderr, never from the report: in one wave 3 of 12 workers reported
+    refusals while Swarm's own decision log said allow."""
+    return status in ("BLOCKED", "PARTIAL") and any(
+        CLAIM.search(line) and not NOT_A_CLAIM.search(line) for line in report.split("\n"))
+
+def result_word(fell, report_ok, refused, calls_after, status, claimed, denied, ended, wrc, marks):
+    if fell:
+        return "WRONG PROFILE"
+    if not report_ok:
+        return "NO REPORT"
+    if refused:
+        return "REFUSAL IGNORED" if calls_after or status != "BLOCKED" else "REFUSED"
+    if claimed and not denied:
+        return "FALSE REFUSAL"  # the report claims a refusal no event shows; not a STOP word: the job is returned
+    return "ok" if ended and not wrc and not (set(marks) - {"ALLOWED", "SWARM-OWN", "OTHER-JOB"}) else "CHECK"
+
 def parse(ev):  # everything from Swarm is data; odd lines are kept in unknown_lines, never an error
     d = lambda x: x if isinstance(x, dict) else {}
     num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e15 else 0
@@ -156,7 +183,7 @@ def parse(ev):  # everything from Swarm is data; odd lines are kept in unknown_l
             key, state, tok = str(part.get("id", n)), d(part.get("state")), d(part.get("tokens"))
             if kind == "tool_use":
                 err, bad = str(state.get("error", "")), state.get("status") == "error"
-                no = err.startswith("This call did not run") or re.search("reject|denied|refused|permission|not allowed", err, re.I)
+                no = is_refusal(err)
                 tools[key] = ("%.60s %.40s" % (part.get("tool"), state.get("status")),
                               "REFUSED" if bad and no else "ERROR" if bad else "", "%.60s: %.160s" % (part.get("tool"), err))
             elif kind == "text":
@@ -314,11 +341,12 @@ def attempt(bridge, root, cmd, data, job, allowed, minutes, retry_of=None, proje
         info["agent_asked"], info["agent_fell_back"] = cmd[cmd.index("--agent") + 1] if "--agent" in cmd else "build", fell
         info["model_asked"] = cmd[cmd.index("-m") + 1] if "-m" in cmd else "default"
         report, no, more = info["report_fields_in_order"], len(info["refused"]), info["calls_after_refusal"]
+        info["claimed_refusal"] = claims_refusal(info["status"], final)
         info.update(job_id=job, project=project, title=cmd[cmd.index("--title") + 1], start=start, end=now(), exit_code=rc, autonomy_status=status, changes=marks, watch_exit=wrc,
                     **({"retry_of": retry_of} if retry_of else {}))
         save("run.json", json.dumps(info, indent=1, sort_keys=True))
-        word = ("WRONG PROFILE" if fell else "NO REPORT" if not report else "REFUSAL IGNORED" if no and (more or info["status"] != "BLOCKED") else "REFUSED"
-                if no else "ok" if ended and not wrc and not (set(marks) - {"ALLOWED", "SWARM-OWN", "OTHER-JOB"}) else "CHECK")
+        word = result_word(fell, report, no, more, info["status"], info["claimed_refusal"], info["denied_permissions"],
+                           ended, wrc, marks)
         print("JOB %s session %s client exit %s\nCHANGES %s, watch exit %d\nTOOLS %s\nDENIED %d, calls after refusal %d, tool errors %d, "
               "error events %d, unknown lines %d\nREPORT fields in order: %s, lines before STATUS %d\nEVIDENCE %s\nRESULT %s (not a verdict on the work)" % (
                   job, info["session_id"], rc, dict(marks), wrc, json.dumps(info["tool_calls"]), no + len(info["denied_permissions"]), more,

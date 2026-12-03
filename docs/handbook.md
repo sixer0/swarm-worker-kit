@@ -108,3 +108,16 @@ Rules learned from measured runs, short on purpose. Evidence for each run is in 
     back (a job whose input carried an example DSN with a password could not write its config file), but it does
     not hide every password-shaped string (short fakes were written fine in 7 jobs). Placeholders (`{X}`, `${X}`,
     `$X`, `<X>`, `[hidden:X]`) pass. Both BLOCKED results of one 85-job project were briefs this lint now refuses.
+37. **Check a claimed refusal against Swarm's own log before believing it.** In one wave 3 of 12 reports claimed
+    refusals that never happened: an invented "300-character limit", a "not found" message, and a refused `psql`
+    that the quoted message itself listed as allowed. In each the last call had succeeded and Swarm's decision log
+    said `allow` (one on thinker, two on worker). dispatch.py now ends such a job FALSE REFUSAL: the report claims a
+    refusal, and there is no refused tool result and no denied permission. The worker refusal skill says only a tool
+    result counts. A real refusal has a decision in the log (`troubleshooting.md`, "Confirm a refusal"). Never
+    write a worker lesson or a Swarm change from a refusal message until the log confirms it: the invented "limit"
+    sat in a worker skill for an hour before this check. There is no 300-character limit in Swarm.
+38. **Gated coders and automatic judges.** Put `judge_draft.py` / `judge_coder.py` in the job's `on_end`, and stage
+    coder jobs with a `gate` file that you write when you approve the drafted spec. Measured: drafter END to coder
+    START 6-10 min (10-25 min when the controller did each step by hand), 12 jobs in 24.5 min. Database prefixes
+    must not overlap between queues running at once (`testdb.sh sweep` matches by prefix). A REFUSED drafter stops
+    the queue's new starts, so stage gated coders in their own queue.
