@@ -9,6 +9,8 @@ QUEUE.json (the controller edits it while the pipeline runs; it is re-read every
       "width": 8,                        # jobs in flight at most
       "load_max": 14.0,                  # no new start while the 1-minute load average is above this
       "closed": false,                   # true: exit once every listed job has ended
+      "after_wave": [["python3", "-I", "swarm-bridge/mission_snapshot.py", "..."],   # optional: argv lists run once
+                     ["sh", "swarm-bridge/testdb.sh", "sweep", "job_prefix_"]],      # after DRAINED (AFTER lines)
       "jobs": [
         {"brief": "briefs/<id>.md", "agent": "swarm-coder", "project": "my-project",
          "task": "plain words", "after": ["<id>", ...],            # optional: start only after these ended ok
@@ -26,6 +28,7 @@ The pipeline adds only scheduling. Every event is one line in pipeline/<name>/ev
     BLOCKED <id> after <id> ended <word>        (a dependency did not end ok: the job is never started)
     STOP <reason>      (no new job starts; running jobs finish)
     DRAINED            (closed, nothing running, nothing startable)
+    AFTER <command> ok|failed (<code>), see after_wave.log    (one per after_wave command, after DRAINED)
 A HANG, WRONG PROFILE, REFUSED, REFUSAL IGNORED or STOP result stops new starts: the user or the
 controller decides before anything else runs. The pipeline never kills, restarts or aborts a job.
 A warm target is cloned with `cp -c -R` (an APFS clone on macOS: instant, no space; elsewhere `cp -R --reflink=auto`)
@@ -112,8 +115,33 @@ def main():
         if not running and (q.get("closed") or stopped):
             left = [jid for jid in jobs if jid not in ended]
             emit("DRAINED%s" % (" (not started: %s)" % ", ".join(left) if left else ""))
+            after_wave(q, home, out, emit)
             return 1 if stopped else 0
         time.sleep(3)
+
+
+def after_wave(q, home, out, emit):
+    """Run the queue's after_wave commands once, in order, after DRAINED (also after a STOP drain): typically the
+    progress-board refresh and `testdb.sh sweep <prefix>`. Each is an argv list written by the controller; no shell,
+    cwd is the kit home, 600 s each. A failure is reported and the next command still runs. Nothing here can start,
+    stop or change a Swarm job."""
+    cmds = q.get("after_wave") or []
+    if not isinstance(cmds, list):
+        emit("AFTER skipped: after_wave is not a list")
+        return
+    with open(os.path.join(out, "after_wave.log"), "a") as log:
+        for argv in cmds:
+            if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)):
+                emit("AFTER skipped: not an argv list: %s" % json.dumps(argv)[:120])
+                continue
+            first = next((a for a in argv[1:] if not a.startswith("-")), "")
+            name = " ".join(filter(None, [os.path.basename(argv[0]), os.path.basename(first)[:40]]))
+            try:
+                code = subprocess.call(argv, cwd=home, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                       timeout=600)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                code = "error %s" % type(e).__name__
+            emit("AFTER %s %s" % (name, "ok" if code == 0 else "failed (%s), see after_wave.log" % code))
 
 
 def job_id(j):

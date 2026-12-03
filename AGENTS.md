@@ -57,7 +57,9 @@ choose -> stage -> pre-flight -> pipeline -> judge each END -> review rounds (ma
    - For a job that touches SQL, name the throwaway test database in STEPS: its address, a database prefix of the
      job's own (`<job id with _>_`), the migrate command and the DSN variable (section 3, "Database jobs").
    - In STEPS, checks are files or plain commands (`python3 test_x.py`), never `python -c "..."`: Swarm's guard
-     refuses much inline interpreter code.
+     refuses much inline interpreter code. Never a shell script (`sh x.sh`, `./x.sh`, `sh -n`): Swarm refuses it in
+     autonomous mode, so dispatch.py refuses such a brief; you run scripts yourself. No literal password anywhere,
+     not even in an example URL: use a variable name or a placeholder (handbook rule 36).
    - Ask for the number of edit and write calls under CHECKS RUN.
    - Write the hidden checks, record their hash.
    - `python3 -I -W ignore swarm-bridge/dispatch.py briefs/<id>.md --dry-run` on every brief.
@@ -123,12 +125,15 @@ A verifier's report is evidence, not a verdict. Acceptance stays with you.
 - `after`: start only when those jobs ended `ok`; otherwise the job is BLOCKED and never starts.
 - `warm_from` + `target_dir`: clone a built cargo `target/` per job (one target dir per job, never shared).
 - `closed: true`: exit (DRAINED) once nothing runs and nothing can start.
+- `after_wave`: argv lists (no shell) run once after DRAINED, also after a STOP drain, from the kit home, 600 s
+  each; output in `pipeline/<name>/after_wave.log`, one `AFTER` line each. Typical: the progress-board refresh
+  (`mission_snapshot.py`) and `testdb.sh sweep <prefix>` per database job. A failure does not stop the next one.
 
 pipeline.py writes one line per event to `pipeline/<name>/events.log`:
-`START`, `END <id> <word> <evidence>`, `WAIT`, `BLOCKED`, `STOP`, `DRAINED`, `WARM`. HANG, WRONG PROFILE, REFUSED,
+`START`, `END <id> <word> <evidence>`, `WAIT`, `BLOCKED`, `STOP`, `DRAINED`, `WARM`, `AFTER`. HANG, WRONG PROFILE, REFUSED,
 REFUSAL IGNORED or STOP stops new starts; running jobs finish; nothing is killed.
 
-**Watching it without special tools:** `tail -F <home>/pipeline/<name>/events.log | grep --line-buffered -E 'END|STOP|BLOCKED|DRAINED'`.
+**Watching it without special tools:** `tail -F <home>/pipeline/<name>/events.log | grep --line-buffered -E 'END|STOP|BLOCKED|DRAINED|AFTER'`.
 If your harness has an event monitor (Claude Code's Monitor tool, a file watcher), arm it on that file with that
 filter so each END wakes you. Do not poll in a sleep loop.
 

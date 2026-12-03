@@ -44,7 +44,7 @@ Measured: 2, 3, 4 and then 8 Swarm jobs at once all worked, when
    own checks still run on the project's real test database.
 5. **Start** in a terminal: `cd <home> && python3 -I -W ignore swarm-bridge/pipeline.py queues/<name>.json`.
    Watch `pipeline/<name>/events.log` (`tail -F`, or your harness's monitor tool) for
-   `START|END|STOP|BLOCKED|WAIT|DRAINED|WARM`. Each END is one finished job.
+   `START|END|STOP|BLOCKED|WAIT|DRAINED|WARM|AFTER`. Each END is one finished job.
 6. **On each END:** collect the output with a script that never enters `swarm-job` (cp by absolute path; example:
    `examples/review-by-checklist/collect.sh`), check the result word, tool counts and every non-ALLOWED line of
    `changes.txt`, then start a background verifier. Do not wait for the wave.
@@ -55,7 +55,12 @@ Measured: 2, 3, 4 and then 8 Swarm jobs at once all worked, when
    verifier's missed items, duplicates merged across jobs, every line re-checked. Spot-check its key claims.
 9. **Refill** as soon as work is ready (a coder job after its spec is approved, a review round after a return):
    add jobs to the queue file while pipeline.py runs (re-read every 3 s), or start the next queue.
-10. **After the wave**, reinstall tools only when nothing runs; record timing, verifier counts and hidden-check
+10. **After every wave, refresh the progress board and sweep the test database.** A stale board reads as
+    unfinished work. Put the snapshot command (`mission_snapshot.py`) and `testdb.sh sweep <prefix>` per database
+    job in the queue's `after_wave` list (argv lists, no shell): pipeline.py runs them once after DRAINED (also
+    after a STOP drain) and logs `AFTER <name> ok|failed` in events.log, so keep `AFTER` in the watch filter. Row
+    notes are still yours to write; for an open queue (never DRAINED) run them by hand.
+11. **After the wave**, reinstall tools only when nothing runs; record timing, verifier counts and hidden-check
     recall in `capabilities.md`.
 
 Built into pipeline.py:
@@ -63,6 +68,7 @@ Built into pipeline.py:
 - `after: [ids]` starts a job only when those ended `ok`, otherwise BLOCKED;
 - HANG, WRONG PROFILE, REFUSED, REFUSAL IGNORED or STOP stops new starts; running jobs finish; nothing is killed;
 - `closed: true` ends the pipeline when nothing runs and nothing can start (DRAINED);
+- `after_wave` commands run once after DRAINED, each logged as an `AFTER` line, output in `after_wave.log`;
 - every per-job check stays in dispatch.py (template, consent, outside change, path watch, evidence).
 
 Batching tip for fewer, wider waves: mix phases. Coders on approved specs plus drafters on the next rows keep every

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline test of tools/pipeline.py against a stub dispatcher: width, refill, after, STOP, queue edits mid-run,
-model passthrough. Needs no Swarm. Run: python3 -I tests/test_pipeline.py"""
+model passthrough, after_wave commands. Needs no Swarm. Run: python3 -I tests/test_pipeline.py"""
 import json, os, shutil, subprocess, sys, tempfile, time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -141,6 +141,48 @@ def t_queue_edit():
     shutil.rmtree(home)
 
 
+def t_after_wave():
+    home = setup()
+    py = sys.executable
+    q = write_queue(home, "aw", {"name": "aw", "width": 2, "load_max": 1000, "closed": True,
+                                 "jobs": [{"brief": brief(home, "one", sleep=1)}],
+                                 "after_wave": [[py, "-c", "open('marker.txt', 'w').write('ran')"],
+                                                "not a list",
+                                                [py, "-c", "import sys; print('second'); sys.exit(3)"],
+                                                [py, "-c", "print('third ran')"]]})
+    rc, out, rows = run(home, q)
+    lines = out.splitlines()
+    first_after = next((i for i, l in enumerate(lines) if "AFTER" in l), -1)
+    drained = next((i for i, l in enumerate(lines) if "DRAINED" in l), -1)
+    check("after_wave: runs only after DRAINED", 0 <= drained < first_after, out)
+    check("after_wave: runs in the kit home", os.path.exists(os.path.join(home, "marker.txt")), os.listdir(home))
+    check("after_wave: an ok command gives AFTER ... ok", sum(1 for l in lines if l.endswith(" ok") and "AFTER" in l) == 2, out)
+    check("after_wave: a non-list entry is skipped", "AFTER skipped: not an argv list" in out, out)
+    check("after_wave: a failure is reported with its code", "failed (3), see after_wave.log" in out, out)
+    log = open(os.path.join(home, "pipeline", "aw", "after_wave.log")).read()
+    check("after_wave: a failure does not stop the next command", "third ran" in log and "second" in log, log)
+    ev = open(os.path.join(home, "pipeline", "aw", "events.log")).read()
+    check("after_wave: AFTER lines are in events.log", ev.count("AFTER") == 4, ev)
+    check("after_wave: the pipeline still exits 0", rc == 0, rc)
+    shutil.rmtree(home)
+
+    home = setup()
+    q = write_queue(home, "aws", {"name": "aws", "width": 1, "load_max": 1000, "closed": False,
+                                  "jobs": [{"brief": brief(home, "r1", sleep=1, word="REFUSED")},
+                                           {"brief": brief(home, "never", sleep=1)}],
+                                  "after_wave": [[py, "-c", "print('swept')"]]})
+    rc, out, rows = run(home, q)
+    check("after_wave: also runs after a STOP drain", "STOP" in out and "AFTER" in out and out.index("DRAINED") < out.index("AFTER"), out)
+    shutil.rmtree(home)
+
+    home = setup()
+    q = write_queue(home, "awn", {"name": "awn", "width": 1, "load_max": 1000, "closed": True,
+                                  "jobs": [{"brief": brief(home, "one", sleep=1)}], "after_wave": "sh sweep.sh"})
+    rc, out, rows = run(home, q)
+    check("after_wave: a string is never run through a shell", "AFTER skipped: after_wave is not a list" in out, out)
+    shutil.rmtree(home)
+
+
 def t_bad_name():
     home = setup()
     q = write_queue(home, "bad", {"name": "Bad Name!", "jobs": []})
@@ -150,7 +192,7 @@ def t_bad_name():
 
 
 if __name__ == "__main__":
-    for t in (t_width_refill, t_after, t_stop, t_queue_edit, t_bad_name):
+    for t in (t_width_refill, t_after, t_stop, t_queue_edit, t_after_wave, t_bad_name):
         print("--", t.__name__)
         t()
     print("pipeline tests: %s" % ("ALL PASS" if not FAILS else "%d FAILED: %s" % (len(FAILS), ", ".join(FAILS))))

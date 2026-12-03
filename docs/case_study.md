@@ -53,7 +53,7 @@ checks, notes and commits.
 | P4 | Defects only a live run shows | 2 rows plus a new row | File-reading tests cannot show runtime and real-data behaviour: the container image would not have run (missing healthcheck tool, CA certificates, `.dockerignore`), and the live smoke found a wrong parsing rule, a missing record-level dedup (a whole new plan row) and a wrong constant. The live smoke ran at the end of the plan. |
 | P5 | Serial hand-off | day 1 gaps | The controller prepared, dispatched, waited and judged one small batch at a time. Fixed by the pipeline. |
 | P6 | Drafter and coder still in series | day 2: 3.2 jobs at once on average with width 8 | Each spec waited for the controller: test the test, spec review, amendments, database step. Coders started one by one over 21 minutes. |
-| P7 | The progress board went stale | the human read finished waves as unfinished | The board was refreshed only at the end of a session. Now a standing rule: refresh it after every wave. |
+| P7 | The progress board went stale | the human read finished waves as unfinished | The board was refreshed only at the end of a session. Now a standing rule: refresh it after every wave (C6). |
 
 ## Improvements
 
@@ -65,8 +65,8 @@ checks, notes and commits.
 | C2 | Make one fresh database per test file the default from the first row: kill-on-drop for every child process, a leftover check at the end. | P2, P3 | in `teaching_swarm_the_project.md`; add to the blueprint kit |
 | C3 | Move the live smoke forward: after the first end-to-end slice (fetch, store, process), not at the end; build and run the container image in the row that writes it. | P4 | handbook rule 35; plan standard still to change |
 | C4 | Run "test the test" as a script in the pipeline (hidden test against the drafter's implementation, then mutants) and start the spec-review sub-agent at the drafter's END, so a coder can start minutes after its drafter. | P3, P6 | open |
-| C5 | Brief lint in `dispatch.py`: refuse briefs whose STEPS run a shell script, or whose job files carry a password-shaped DSN. | the 2 BLOCKED | open |
-| C6 | The collect script refreshes the progress board (`mission_snapshot.py`) after every wave. | P7 | open |
+| C5 | Brief lint in `dispatch.py`: refuse briefs whose STEPS run a shell script, or whose job files carry a password-shaped DSN. | the 2 BLOCKED | **done**: handbook rule 36 (job files only warn: Swarm does not hide every password-shaped string) |
+| C6 | Refresh the progress board (`mission_snapshot.py`) after every wave without the controller remembering it. | P7 | **done**: the queue's `after_wave` list (`workflow.md` step 10) |
 | C7 | Measure the model split: every day-2 job ran on thinker. Put checklist reviews on worker and mechanical jobs on worker-fast in the next wave and compare findings and time. | load | open |
 
 ### For Swarm (worker lessons)

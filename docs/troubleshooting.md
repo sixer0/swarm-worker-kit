@@ -57,6 +57,9 @@ a job folder by accident. Before blaming the worker for an OUTSIDE line, check w
 `REFUSED: …` with exit 2 means the brief failed the form check before anything ran: a heading missing or out of
 order, FORBIDDEN or REPORT not byte-identical to `brief_template.md`, a `<<PLACEHOLDER>>` left, a path not under
 `jobs/<job-id>/`, a path through a symlink or naming a folder, line 1 not `JOB: <id>`, or a brief over 64 KB.
+The lint adds two more (handbook rule 36): STEPS that make the worker run a shell script, and a URL with a literal
+password anywhere in the brief. A `WARN:` line (a job file holds such a URL) does not stop the job: decide whether
+Swarm may hide that value and refuse a write, and replace it with a variable name if so.
 
 `FORBIDDEN differs from the template` after a change of `testdb.port`, or `placeholder left: <<TESTDB_PORT>>`: the
 network rule carries the configured test database port. Start briefs from

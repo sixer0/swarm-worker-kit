@@ -101,3 +101,10 @@ Rules learned from measured runs, short on purpose. Evidence for each run is in 
     found a missing plan row (record dedup), a wrong parsing rule and a wrong constant, and the container image
     would not have run: file-reading tests cannot show runtime and real-data behaviour. Build and start the image in
     the row that writes it.
+36. **dispatch.py lints the brief.** It refuses STEPS that make the worker run a shell script (`sh x.sh`,
+    `bash x.sh`, `./x.sh`, `sh -n x.sh`; a line that says never / do not / don't / not run / the controller runs
+    passes), and any brief section holding a URL with a literal password. It only WARNs when an INPUTS or ALLOWED
+    PATHS file holds one: Swarm shows a secret it reads as `[hidden:NAME]` and refuses to write that placeholder
+    back (a job whose input carried an example DSN with a password could not write its config file), but it does
+    not hide every password-shaped string (short fakes were written fine in 7 jobs). Placeholders (`{X}`, `${X}`,
+    `$X`, `<X>`, `[hidden:X]`) pass. Both BLOCKED results of one 85-job project were briefs this lint now refuses.
