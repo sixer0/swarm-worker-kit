@@ -1,0 +1,24 @@
+# Throwaway Postgres for Swarm jobs (see testdb.sh; port and image come from kit.config.json "testdb").
+# Separate from every real database: its own container, data in memory (tmpfs), gone on stop.
+# Bound to 127.0.0.1 only. Trust auth on purpose: there is nothing in it worth a password,
+# and a password would hit Swarm's secret filter in briefs and job files.
+name: swarm-testdb
+services:
+  testdb:
+    image: ${SWARM_TESTDB_IMAGE:-pgvector/pgvector:pg17}
+    ports:
+      - "127.0.0.1:${SWARM_TESTDB_PORT:-5435}:5432"
+    environment:
+      POSTGRES_USER: swarm
+      POSTGRES_DB: swarm
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: ["postgres", "-c", "max_connections=300", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    tmpfs:
+      - /var/lib/postgresql/data:size=2g
+    shm_size: 256mb
+    restart: "no"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U swarm -d swarm"]
+      interval: 2s
+      timeout: 3s
+      retries: 15

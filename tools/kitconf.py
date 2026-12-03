@@ -6,10 +6,12 @@ Where the kit home is (the folder that holds swarm-bridge/, swarm-job/, briefs/,
   3. otherwise ~/SwarmWorker.
 
 Settings come from <home>/kit.config.json (see kit.config.example.json in the repository). Every key is optional.
-Environment overrides, used by tests and by a second install: SWARM_SERVER_PORT, SWARM_MONITOR_PORT.
+Environment overrides, used by tests and by a second install: SWARM_SERVER_PORT, SWARM_MONITOR_PORT,
+SWARM_TESTDB_PORT.
 
     python3 -I kitconf.py get server.port      # print one value (for the shell scripts)
     python3 -I kitconf.py home                 # print the kit home
+    python3 -I kitconf.py template             # print brief_template.md with the configured values filled in
 """
 import glob, json, os, sys
 
@@ -26,7 +28,12 @@ DEFAULTS = {
     # extra folders the path watch records (names, sizes, times; never contents)
     "watch_extra": [],
     "hang_minutes": 15,
+    # the throwaway test database (testdb.sh): its own container, 127.0.0.1 only, data in memory
+    "testdb": {"port": 5435, "image": "pgvector/pgvector:pg17"},
 }
+
+# Placeholders in brief_template.md that come from the settings, not from the brief writer.
+FILLED = {"<<TESTDB_PORT>>": lambda cfg: str(int(cfg["testdb"]["port"]))}
 
 
 def home():
@@ -55,7 +62,17 @@ def load():
         cfg["server"]["port"] = int(os.environ["SWARM_SERVER_PORT"])
     if os.environ.get("SWARM_MONITOR_PORT"):
         cfg["monitor"]["port"] = int(os.environ["SWARM_MONITOR_PORT"])
+    if os.environ.get("SWARM_TESTDB_PORT"):
+        cfg["testdb"]["port"] = int(os.environ["SWARM_TESTDB_PORT"])
     return cfg
+
+
+def fill(text, cfg=None):
+    """The template text with the settings placeholders (FILLED) replaced; the brief writer's ones stay."""
+    cfg = cfg or load()
+    for k, f in FILLED.items():
+        text = text.replace(k, f(cfg))
+    return text
 
 
 def server_url(cfg=None):
@@ -93,6 +110,9 @@ def basic_auth(cfg=None):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["home"]:
         print(home())
+    elif sys.argv[1:2] == ["template"]:
+        with open(os.path.join(HERE, "brief_template.md"), encoding="utf-8", newline="") as f:
+            sys.stdout.write(fill(f.read()))
     elif sys.argv[1:2] == ["get"] and len(sys.argv) == 3:
         v = load()
         for part in sys.argv[2].split("."):

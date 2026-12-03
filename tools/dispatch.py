@@ -56,7 +56,7 @@ def check_brief(path, template, root):
         raise ValueError("placeholder left: " + holes[0])
     got = sections(text)
     with open(template, encoding="utf-8", newline="") as f:
-        want = sections(f.read())
+        want = sections(kitconf.fill(f.read(), CFG))  # the test database port comes from kit.config.json
     for h in ("## FORBIDDEN", "## REPORT"):
         if got[h] != want[h]:
             raise ValueError(h + " differs from the template")

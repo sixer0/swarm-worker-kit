@@ -15,7 +15,7 @@ expect() { # expect NAME WANT_RC GOT_RC OUTPUT PATTERN
 out=$(SWARM_WORKER_HOME=$H sh "$repo/install.sh" 2>&1); rc=$?
 expect "install into a temp home" 0 $rc "$out" "installed in $H"
 for f in swarm-bridge/dispatch.py swarm-bridge/pipeline.py swarm-bridge/bridge.py swarm-bridge/kitconf.py \
-         swarm-bridge/brief_template.md swarm-job/SWARM.md swarm-job/.agents/skills/worker-coding/SKILL.md \
+         swarm-bridge/brief_template.md swarm-bridge/testdb.sh swarm-bridge/testdb.compose.yml swarm-job/SWARM.md swarm-job/.agents/skills/worker-coding/SKILL.md \
          swarm-job/.agents/skills/worker-refusals/SKILL.md kit.config.json projects.json; do
   [ -f "$H/$f" ] && pass "installed $f" || fail "missing $f"
 done
@@ -68,6 +68,18 @@ sed 's#- jobs/sort-fruit-01/sorted.txt#- jobs/sort-fruit-01/../escape.txt#' brie
 sed -i.bak '1s/.*/JOB: dots-01/;s/sort-fruit-01/dots-01/g' briefs/dots-01.md
 out=$($D briefs/dots-01.md --dry-run 2>&1); rc=$?
 expect "a '..' path is refused" 2 $rc "$out" "bad path line"
+
+# The test database port in FORBIDDEN comes from kit.config.json.
+grep -q "127.0.0.1:5435, and only when STEPS name it" briefs/sort-fruit-01.md && pass "the installed example carries the configured port" || fail "example brief port"
+grep -q "<<TESTDB_PORT>>" swarm-bridge/brief_template.md && pass "the template keeps the port placeholder" || fail "template placeholder"
+python3 -I swarm-bridge/kitconf.py template | grep -q "127.0.0.1:5435, and only" && pass "kitconf template fills the port" || fail "kitconf template"
+out=$(SWARM_TESTDB_PORT=5599 $D briefs/sort-fruit-01.md --dry-run 2>&1); rc=$?
+expect "a brief with another port than the configured one is refused" 2 $rc "$out" "FORBIDDEN differs from the template"
+sed 's/127.0.0.1:5435,/127.0.0.1:5599,/' briefs/sort-fruit-01.md > briefs/port-01.md
+sed -i.bak '1s/.*/JOB: port-01/;s/sort-fruit-01/port-01/g' briefs/port-01.md; mkdir -p swarm-job/jobs/port-01
+cp swarm-job/jobs/sort-fruit-01/* swarm-job/jobs/port-01/ 2>/dev/null
+out=$(SWARM_TESTDB_PORT=5599 $D briefs/port-01.md --dry-run 2>&1); rc=$?
+expect "a brief with the configured port passes" 0 $rc "$out" "DRY RUN ok"
 
 out=$(CLAUDE_SKILLS_DIR=$T/skills sh "$repo/adapters/claude-code/install.sh" 2>&1); rc=$?
 expect "Claude Code adapter installs into a given skills folder" 0 $rc "$out" "installed $T/skills/swarm-worker-kit/SKILL.md"

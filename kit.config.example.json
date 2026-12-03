@@ -11,5 +11,10 @@
   "profiles": {"build": "Swarm Build", "swarm-coder": "Swarm Coder"},
   "gate_dir": "",
   "watch_extra": [],
-  "hang_minutes": 15
+  "hang_minutes": 15,
+  "testdb": {
+    "_how": "the throwaway Postgres testdb.sh runs for database jobs (127.0.0.1 only, data in memory, no password). The port is also filled into every brief's FORBIDDEN block.",
+    "port": 5435,
+    "image": "pgvector/pgvector:pg17"
+  }
 }

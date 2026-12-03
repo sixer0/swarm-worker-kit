@@ -22,7 +22,8 @@ out=$(sh "$repo/examples/review-by-checklist/prep.sh" 2>&1); ok "review example 
 [ "$(printf '%s\n' "$out" | grep -c 'DRY RUN ok')" = 2 ]; ok "both review briefs pass the dry run" $?
 python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$H/queues/review-demo.json"; ok "review queue is valid JSON" $?
 [ ! -e "$H/swarm-job/jobs/review-secrets-build-1/known_items.md" ]; ok "known items kept out of the job folder" $?
-cmp -s "$repo/examples/coding-end-to-end/brief.md" "$H/briefs/duration-parse-fix-coder-1.md"; ok "shipped brief is the staged brief" $?
+sed 's/<<TESTDB_PORT>>/5435/' "$repo/examples/coding-end-to-end/brief.md" | cmp -s - "$H/briefs/duration-parse-fix-coder-1.md"; ok "staged brief is the shipped brief with the configured port" $?
+grep -q '<<' "$H/briefs/duration-parse-fix-coder-1.md"; [ $? = 1 ]; ok "no placeholder left in the staged brief" $?
 rm -rf "$T"
 [ $fails = 0 ] && echo "example tests: ALL PASS" || echo "example tests: $fails FAILED"
 exit $([ $fails = 0 ] && echo 0 || echo 1)

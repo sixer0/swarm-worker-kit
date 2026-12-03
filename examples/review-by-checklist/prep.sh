@@ -5,8 +5,9 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 H=${SWARM_WORKER_HOME:-$HOME/SwarmWorker}
-T=$H/swarm-bridge/brief_template.md      # FORBIDDEN and REPORT come byte-identical from the template
-[ -f "$T" ] || { echo "no kit home at $H: run install.sh first"; exit 1; }
+[ -f "$H/swarm-bridge/brief_template.md" ] || { echo "no kit home at $H: run install.sh first"; exit 1; }
+T=$(mktemp "${TMPDIR:-/tmp}/kit-template-XXXXXX")   # FORBIDDEN and REPORT come byte-identical from the template,
+python3 -I "$H/swarm-bridge/kitconf.py" template > "$T"   # with the configured test database port filled in
 mkdir -p "$H/queues"
 
 make_review() {  # id goal checklist
@@ -54,3 +55,4 @@ echo "queue $H/queues/review-demo.json"
 for id in review-secrets-build-1 review-fetching-build-1; do
   (cd "$H" && python3 -I -W ignore swarm-bridge/dispatch.py "briefs/$id.md" --dry-run | head -1)
 done
+rm -f "$T"

@@ -10,7 +10,8 @@ J=$H/swarm-job/jobs/$id
 [ -e "$J" ] && { echo "exists: $J (job ids are new every time; delete nothing, pick a new id)"; exit 1; }
 mkdir -p "$J" "$H/queues"
 cp "$here/STEP.md" "$here/inputs/durations.py" "$here/inputs/test_durations.py" "$J/"
-cp "$here/brief.md" "$H/briefs/$id.md"
+port=$(python3 -I "$H/swarm-bridge/kitconf.py" get testdb.port)   # FORBIDDEN carries the configured port
+sed "s/<<TESTDB_PORT>>/$port/" "$here/brief.md" > "$H/briefs/$id.md"
 cp "$here/queue.json" "$H/queues/duration-demo.json"
 S=${1:-${TMPDIR:-/tmp}/kit-scratch-$id}
 mkdir -p "$S/before"

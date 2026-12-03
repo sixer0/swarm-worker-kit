@@ -19,6 +19,8 @@ for d in "$repo"/worker/skills/*/; do
   n=$(basename "$d"); mkdir -p "$home/swarm-job/.agents/skills/$n"; cp "$d"* "$home/swarm-job/.agents/skills/$n/"
 done
 [ -f "$home/kit.config.json" ] || cp "$repo/kit.config.example.json" "$home/kit.config.json"
+port=$(python3 -I "$home/swarm-bridge/kitconf.py" get testdb.port)   # the example brief carries the configured port
+sed "s/<<TESTDB_PORT>>/$port/" "$repo/tools/brief_example.md" > "$home/swarm-bridge/brief_example.md"
 [ -f "$home/projects.json" ] || printf '%s\n' '{"rules": [["*", "unsorted"]]}' > "$home/projects.json"
 echo "installed in $home"
 echo "  tools:     $home/swarm-bridge"
