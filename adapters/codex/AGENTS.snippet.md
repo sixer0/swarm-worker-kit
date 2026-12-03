@@ -1,0 +1,17 @@
+## Using Swarm as the worker pool
+
+This machine has Swarm, an on-prem agent app, installed with the Swarm worker kit (repository: `<KIT_REPO>`, kit
+home `~/SwarmWorker`). When the user asks to give work to Swarm, you are the controller. Before the first job, read
+`<KIT_REPO>/AGENTS.md` in full and follow it. The short form:
+
+- Consent and approvals are the user's. Never run `ready.sh`, `autonomy.sh on` or `confirm_change.py`; ask the user
+  to run `sh ~/SwarmWorker/swarm-bridge/ready.sh` and type yes.
+- Never kill, restart or abort Swarm or a job. Never read `~/SwarmWorker/swarm-bridge/.password`. Never
+  `swarm run --auto`. Nothing irreversible or outward is delegated. Real project files only with the user's yes.
+- Stage briefs from `~/SwarmWorker/swarm-bridge/brief_template.md`; `dispatch.py --dry-run` each one.
+- Run `python3 -I -W ignore swarm-bridge/pipeline.py queues/<name>.json` from `~/SwarmWorker`. If your sandbox
+  blocks loopback (127.0.0.1:47610), ask the user to run it in a terminal, or run it with network access allowed.
+- Watch `~/SwarmWorker/pipeline/<name>/events.log` (`tail -F … | grep --line-buffered END`). On each END, copy the
+  output out by absolute path, then verify it with a separate sub-task using
+  `<KIT_REPO>/controller/verify_review_prompt.md`, while the other jobs run.
+- Accept only after your hidden checks pass and the diff reads clean. "ok" is not a verdict on the work.

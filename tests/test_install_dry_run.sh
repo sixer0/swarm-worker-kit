@@ -69,6 +69,10 @@ sed -i.bak '1s/.*/JOB: dots-01/;s/sort-fruit-01/dots-01/g' briefs/dots-01.md
 out=$($D briefs/dots-01.md --dry-run 2>&1); rc=$?
 expect "a '..' path is refused" 2 $rc "$out" "bad path line"
 
+out=$(CLAUDE_SKILLS_DIR=$T/skills sh "$repo/adapters/claude-code/install.sh" 2>&1); rc=$?
+expect "Claude Code adapter installs into a given skills folder" 0 $rc "$out" "installed $T/skills/swarm-worker-kit/SKILL.md"
+grep -q "{{KIT_REPO}}" "$T/skills/swarm-worker-kit/SKILL.md" && fail "adapter left {{KIT_REPO}} unfilled" || pass "adapter fills the repository path"
+
 cd / && rm -rf "$T"
 [ $fails = 0 ] && echo "install and dry-run tests: ALL PASS" || echo "install and dry-run tests: $fails FAILED"
 exit $([ $fails = 0 ] && echo 0 || echo 1)

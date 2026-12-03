@@ -76,7 +76,7 @@ provider's models), plus `python3` (3.8+), `curl` and `openssl`.
 
 - Any agent: point it at `AGENTS.md` (copy it into the project, or paste `adapters/generic/system-prompt.md` into
   its system prompt).
-- Claude Code: copy `adapters/claude-code/swarm-worker/` to `~/.claude/skills/swarm-worker/` (see its README).
+- Claude Code: `sh adapters/claude-code/install.sh` installs the skill `swarm-worker-kit` (see its README).
 - Codex CLI: add `adapters/codex/AGENTS.snippet.md` to the project's `AGENTS.md`.
 
 ## What is in the repository
