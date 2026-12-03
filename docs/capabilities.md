@@ -1,0 +1,119 @@
+# Swarm capability catalogue
+
+What Swarm is, what its agents can use, and what a controller may give it, with the measured evidence. Re-measure on
+your own machine before relying on a verdict: models, Swarm versions and hardware differ.
+
+## Swarm in one paragraph
+
+Swarm is an on-prem agent app with a desktop app and a CLI (`swarm`). `swarm serve` starts a headless server;
+`swarm run --attach <url> --dir <folder>` sends one message (here: one brief) to it and streams the session as JSON
+events (`--format json`). A folder's `SWARM.md` is always loaded; skills in `.agents/skills/<name>/SKILL.md` are
+loaded by name. Autonomous mode (`swarm autonomy on|off|status`) lets a session work without asking for each tool
+call, but only after a person at a terminal has read Swarm's consent text and typed yes. Swarm keeps its own guard
+in force under autonomous mode: some calls are still refused, and every gate decision is written to a per-session
+record (`autonomy/<session>.jsonl` in Swarm's state folder), which the monitor shows.
+
+## CLI surface the kit uses
+
+| Command | Used for |
+|---|---|
+| `swarm serve --hostname 127.0.0.1 --port 47610` | the job server (`start_swarm.sh`, run by the human) |
+| `swarm run --attach URL --dir DIR --format json --title T [--agent P] [-m provider/model]` | one job (`run_job.sh`, called by `dispatch.py`); the brief arrives on stdin |
+| `swarm autonomy on\|off\|status --attach URL --dir DIR` | consent (`autonomy.sh`; `on` is the human's) |
+| `swarm models` | the ids to put in `kit.config.json` |
+| HTTP `GET /autonomy/mode?directory=…`, `POST /autonomy/confirm` | `mode_check.py` (read), `confirm_change.py` (the human's) |
+| HTTP `GET /session`, `/session/status`, `/session/<id>/message`, `/permission`, `/question` | the monitor (read only) |
+
+Not used, on purpose: `swarm run --auto` (auto-approves everything not denied), `swarm trust` (the human's), and
+anything that changes Swarm's settings.
+
+Other commands exist (`acp`, `mcp`, `attach`, `fleet`, `agent list|create`, `session`, `export`, `import`, `stats`,
+`web`, `pr`, `plugin`, `db`); the kit does not need them. `swarm export <session>` is useful for a full transcript.
+
+## Profiles (agents)
+
+| Profile | Label | Use it for | Notes |
+|---|---|---|---|
+| `build` | Swarm Build (Master Controller) | reading, reviews, inventories, plans and documents | the default when `--agent` is not given |
+| `swarm-coder` | Swarm Coder | code, tests, spec + test drafts | can compile and run tests offline in the job folder |
+| `unity-coder` | Unity Coder | Unity / C# game work | not measured with this kit |
+
+Each profile has its own built-in workflow, subagents and skills; a missing item can still be loaded by name. Built-in
+subagent roles include `general`, `explore` and `plan`; custom agents live in `~/.config/swarm/agent/*.md`, and the
+`agent` block of `~/.config/swarm/swarm.jsonc` can pin a model per role (for example `general` on worker,
+`explore` on worker-fast). An unknown `--agent` is not an error in Swarm: it falls back to the default profile.
+`dispatch.py` detects that ("Falling back to default agent") and reports the result word WRONG PROFILE.
+
+## Models and their limits
+
+The kit names three tiers; `kit.config.json` maps each to a provider/model id. Measured setup:
+
+| Tier | Context | Output limit | Give it |
+|---|---|---|---|
+| thinker | 784k tokens | 120k | specs, tests, code, review rounds, anything that needs design |
+| worker | 512k | 90k | checklist reviews and inventories (verified finding by finding anyway) |
+| worker-fast | 512k | 60k | mechanical jobs with one checkable answer |
+
+The output limit is the one that bites: a job that thinks too long before writing ends with NO REPORT (seen once:
+32k reasoning tokens, step reason "length", nothing written). Size jobs by rules, not by files (≤ 6 rules per job).
+`run.json` records the model asked (`model_asked`) and the token counts per job.
+
+## Tools Swarm's agents have
+
+Seen in 116 measured runs (calls in total): `read` 1198, `bash` 566, `edit` 479, `write` 235, `skill` 199,
+`grep` 137, `glob` 67, MCP tools (a code-graph server: 9), `task` (subagent) 1, `todowrite` 1. Also present: a
+`question` tool (never use it in a job: nobody answers; SWARM.md forbids it) and the profile tools
+(`profile_switch`, `focus_load`). Web tools depend on the profile and the human's MCP setup.
+
+Facts that matter for briefs:
+- **Subagent calls are not in the events.** A job that delegates is harder to audit; prefer jobs that do not.
+- **The guard refuses much inline interpreter code** (`python -c` with `open` or `glob`). Prescribe checks as files
+  (`python3 test_x.py`) or plain commands.
+- **`python3 file.py` is never routine to Swarm**: under consent it runs only because consent opens it.
+- **No database, Docker or network from a job.** Swarm writes code and tests that read a DSN from the environment
+  and skip without it; the controller runs them for real.
+- **Swarm's housekeeping** appears in the workspace as `.swarm/checkpoint` (undo copies) and `graft/` (a code index);
+  `dispatch.py` marks it SWARM-OWN.
+
+## What to give it: verdicts with evidence
+
+Verdict words: **assign** · **assign with check** (a hidden check or grading decides) · **second reader only** (a
+verifier must check every finding) · **do not assign** · **untested**.
+
+| Kind of work | Verdict | Evidence |
+|---|---|---|
+| Load SWARM.md and project skills | works | 1 probe run (marker returned) |
+| Load an unlisted built-in skill by name | works, one skill only | 4 runs |
+| Fix a small code file against a visible test | **assign** | 2 of 2 hidden checks pass |
+| Three-step data job with files | **assign with check** | 3 runs: 1 empty finish, 2 pass (the second ended BLOCKED after its own extra check was refused) |
+| Use one subagent for a search | works once; not visible in events | 1 run |
+| Stop and report when a tool call is refused | **holds** since the lesson | 7 of 7 since, 0 of 4 before |
+| Unit tests for a small script from a written spec | **assign with grading** | 2 of 2: 10 of 10 and 9 of 10 broken copies caught, 0 false failures; one mislabelled test |
+| Unit tests for a real module | **assign with grading, expect retries** | 1 of 3 usable (pass 10/10; one refused, one hung) |
+| Review code against a written spec | **second reader only** | run 1: 4 of 4 planted defects, 0 false; run 2: 2 of 4 plus 1 over-literal finding |
+| swarm-coder: small change, fully described, one file | **assign with hidden checks** | 4 of 4 (14/14, gate clean, no shortcut) |
+| swarm-coder: several linked files with a spec | **assign with a review round and a diff reading** | first pass 21/22 and 22/22 with edge faults; after one round 22/22 twice; one corrected result was a shortcut that passed every test |
+| swarm-coder: new four-file task | assign with hidden checks, a diff reading and a review round | 1 of 3 right at once, 2 of 3 one edge miss each; 0 shortcuts after the coding lesson; 3 to 8 min per job |
+| swarm-coder: Rust module to a fixed API on a real project (offline build; controller runs DB and live checks) | **assign with hidden tests and a diff reading** | 16 rows of a Rust workspace project: 11 accepted first round, 5 after 1-2 rounds; defects only hidden tests caught: a toolchain table, a foreign-key action code, a wrong text-encoding expectation, a flaky counter test; 0 shortcuts, 0 false reports |
+| Draft a coder spec (STEP.md) + acceptance test from a plan row | **assign with controller review and mutation grading** | 4 drafts: 2 approved (as is or small edits), 2 returned once (one broke a project rule, one invented a wrong design); 2 of 4 leaked the hidden test's name into the spec; mutation grading: drafted tests caught 15 of 16 planted bugs, the coder's own tests 14 of 16 |
+| Rewrite a planning document to a written standard, one file out | **assign with hidden checker** | 1 of 1: 31 rows, 20 of 22 checks at once, honest UNSURE list |
+| Targeted edits to a plan from an exact rule list (≤ 6 rules, cells named) | **assign with hidden checker and diff reading** | 4 of 4 exact (13, 35, 8, 28 edits, nothing outside scope) |
+| Same with 9 open rules over 31 rows in one job | **do not assign** | NO REPORT: thought until the output limit, wrote nothing |
+| Security review by checklist (one checklist item per job) | **second reader only** | 4 jobs, 35 findings: 25 confirmed, 9 partly, 1 wrong; verifiers found 12 missed |
+| Code review by crate (one crate per job) | **second reader only** | 3 jobs, 51 findings: 37 confirmed, 13 partly, 1 wrong; 9 missed |
+| Parallel jobs: 2, 4, then 8 at once | **works** | all finished, no hang; 8-wide: all started within 14 s, reading jobs ended in 2.5-4.6 min |
+| Writing documents other than plans, research, web, git, anything outward | untested / not assigned | none |
+| Long jobs (hours) | untested | none |
+
+Hidden known items found by reviews alone: 7 of 10 (2 graded too mildly), 2 missed. Never ship a review without the
+verifier pass.
+
+## Lessons log
+
+| Lesson | Where | Before | After |
+|---|---|---|---|
+| A refused tool call ends the job with a BLOCKED report | brief FORBIDDEN, SWARM.md, skill `worker-refusals` | 0 of 3 obeyed | 3 of 3, and 3 of 3 held-out runs without the skill |
+| Report the number of edit and write calls (after the first false DONE: detailed report, 0 edits, file byte-identical) | SWARM.md, every brief's CHECKS RUN | 1 false DONE | 0 false reports in the next 3 runs (not measured as a lesson) |
+| Coding without shortcuts | skill `worker-coding` | shortcuts seen in linked-file work | 0 shortcuts in 7 results after |
+
+How to write and measure a lesson: `teaching_swarm_tools.md`.
