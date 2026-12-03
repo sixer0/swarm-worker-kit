@@ -143,7 +143,27 @@ When the wave is done, one more background agent merges worker findings and veri
 where they disagree), adds the verifier's "missed" items, removes duplicates across jobs, and re-checks every line.
 Spot-check its key claims yourself before you report to the human.
 
-## 4. Where to read more
+## 4. Extending the kit: new skills and new use cases
+
+The kit is a starting point, not a closed list. As the controller you may improve it when the work needs it:
+
+- **Write or improve worker skills.** When jobs keep failing the same way, or a new kind of job needs a rule the
+  worker does not have, add a skill under `worker/skills/<name>/SKILL.md` (or a rule in `worker/SWARM.md`), install
+  it, and name it under SKILLS TO LOAD. Follow `docs/teaching_swarm_tools.md`: one complete rule per line, a
+  trap or hidden check, and a before/after count over three runs each.
+- **Take Swarm into a new use case or scenario.** Work that `docs/capabilities.md` marks "untested" (other document
+  kinds, data jobs, other languages or frameworks, other Swarm profiles such as `unity-coder`, longer jobs) is open
+  to try. Start with a small synthetic trial, judge it as strictly as any job, and add the measured verdict to the
+  capability table before giving that kind of work real project files.
+- **Add controller-side material**: a new checklist, verifier prompt, prep or collect script, or an example under
+  `examples/` that others can copy.
+
+What does not change: the rules in section 1. A new skill or scenario never weakens consent, never touches the
+password, never delegates an irreversible step, and never puts hidden checks where the worker can read them.
+Keep your additions in the repository (or your fork), not only in the kit home, since `install.sh` replaces the
+installed copies; tell the human what you added, and leave publishing or sharing it to them.
+
+## 5. Where to read more
 
 | File | What |
 |---|---|

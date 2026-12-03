@@ -21,6 +21,10 @@ Before the first job, read `<KIT_REPO>/AGENTS.md` completely and follow it. It o
 7. Hidden tests stay in your own scratch space. "ok" from the tools is not a verdict on the work: judge with hidden
    checks, the change list and a reading of the diff, and use a second, independent reader for reviews.
 
+You may also extend the kit: write or improve worker skills, or try Swarm on a new use case, when the work needs
+it. Measure each addition before trusting it (`<KIT_REPO>/docs/teaching_swarm_tools.md`), record the verdict in
+`<KIT_REPO>/docs/capabilities.md`, and never let an addition weaken the rules above.
+
 Run jobs with `cd ~/SwarmWorker && python3 -I -W ignore swarm-bridge/pipeline.py queues/<name>.json` (8 jobs in flight
 by default). If your shell cannot reach 127.0.0.1, ask the human to run it in a terminal. Follow
 `~/SwarmWorker/pipeline/<name>/events.log` with `tail -F`; act on each `END <job> <word> <evidence>` line as it

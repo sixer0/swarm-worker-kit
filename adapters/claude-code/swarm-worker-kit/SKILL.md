@@ -50,6 +50,12 @@ examples, controller prompts): `{{KIT_REPO}}`.
 7. Review rounds: two at most; name broken rules, never hidden inputs.
 8. Record results and verdict changes.
 
+## Extending
+
+You may write or improve worker skills (`{{KIT_REPO}}/worker/skills/`) and try Swarm on new use cases or scenarios
+when the work needs it (AGENTS.md section 4): synthetic trial first, before/after counts, verdict recorded in
+`{{KIT_REPO}}/docs/capabilities.md`. The rules that do not bend still hold.
+
 ## Setup
 
 - `sh {{KIT_REPO}}/install.sh` installs or updates the kit home; it never touches jobs, evidence, records or

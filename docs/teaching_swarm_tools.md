@@ -55,6 +55,14 @@ A lesson can also be a check in the brief instead of a rule. After one false DON
 file byte-identical), every brief asks for the number of edit and write calls under CHECKS RUN, and the controller
 compares it with the TOOLS line. Three runs after: 0 false reports.
 
+## New skills and new scenarios
+
+The shipped skills cover coding and refusals; they are not the limit. The controller may add a skill for any kind
+of job that needs one (a document form, a data-cleaning routine, a framework's conventions, a review style) or
+improve an existing one when jobs keep missing the same point. For a new use case, run a small synthetic trial
+first, with a hidden check, and treat the kind as "untested" until the counts say otherwise. A new skill may add
+rules for the worker; it never relaxes FORBIDDEN, SWARM.md's refusal rule or the controller's rules in `AGENTS.md`.
+
 ## Record it
 
 Put each lesson in the lessons log of `capabilities.md`: the lesson, where it lives, before, after, held-out.

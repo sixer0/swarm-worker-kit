@@ -14,4 +14,6 @@ home `~/SwarmWorker`). When the user asks to give work to Swarm, you are the con
 - Watch `~/SwarmWorker/pipeline/<name>/events.log` (`tail -F … | grep --line-buffered END`). On each END, copy the
   output out by absolute path, then verify it with a separate sub-task using
   `<KIT_REPO>/controller/verify_review_prompt.md`, while the other jobs run.
+- You may write or improve worker skills and try new use cases when needed: measure first
+  (`<KIT_REPO>/docs/teaching_swarm_tools.md`), record the verdict, never weaken the rules above.
 - Accept only after your hidden checks pass and the diff reads clean. "ok" is not a verdict on the work.

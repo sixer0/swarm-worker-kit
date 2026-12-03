@@ -94,6 +94,13 @@ provider's models), plus `python3` (3.8+), `curl` and `openssl`.
 | `examples/` | a synthetic end-to-end coding job; a review-by-checklist wave |
 | `tests/` | offline tests (no Swarm needed): `sh tests/run_all.sh` |
 
+## Extend it
+
+The controller agent is expected to grow the kit: write or sharpen worker skills when jobs keep failing the same
+way, and try Swarm on new use cases and scenarios (other kinds of documents, data jobs, other languages, other
+Swarm profiles). Each addition is measured before it is trusted (`docs/teaching_swarm_tools.md`) and recorded in
+`docs/capabilities.md`; the rules that do not bend stay as they are. See `AGENTS.md` section 4.
+
 ## The kit home
 
 | Path | What |
