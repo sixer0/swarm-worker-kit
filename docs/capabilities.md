@@ -54,8 +54,12 @@ The kit names three tiers; `kit.config.json` maps each to a provider/model id. M
 | worker | 512k | 90k | checklist reviews and inventories (verified finding by finding anyway) |
 | worker-fast | 512k | 60k | mechanical jobs with one checkable answer |
 
-The output limit is the one that bites: a job that thinks too long before writing ends with NO REPORT (seen once:
-32k reasoning tokens, step reason "length", nothing written). Size jobs by rules, not by files (≤ 6 rules per job).
+The output limit is the one that bites: a job that thinks too long before writing ends with NO REPORT or LENGTH STOP
+(nothing written; step reason "length"). Seen at about 32k reasoning tokens on the worker tier and about 120k on the
+thinker tier, always on a spec draft or a big review that carried too much. Cures: size jobs by rules, not by files
+(≤ 6 rules per job; a medium spec is drafted in two or more jobs), and make the worker think in written stages
+(skill `worker-deep-thinking`, `THINKING.md`). Over a few hundred runs the worker tier lost a job (NO REPORT) about 2.5
+times as often as thinker (9.2 % against 3.7 %) and was faster (code median 5.3 min against 8.8 min).
 `run.json` records the model asked (`model_asked`) and the token counts per job.
 
 ## Tools Swarm's agents have
@@ -80,8 +84,8 @@ Facts that matter for briefs:
 
 ## What to give it: verdicts with evidence
 
-Verdict words: **assign** · **assign with check** (a hidden check or grading decides) · **second reader only** (a
-verifier must check every finding) · **do not assign** · **untested**.
+Verdict words: **assign** · **assign with check** (a hidden check or grading decides) · **second reader only** (the
+controller must check every finding, a reading sub-agent may help) · **do not assign** · **untested**.
 
 | Kind of work | Verdict | Evidence |
 |---|---|---|
@@ -102,17 +106,21 @@ verifier must check every finding) · **do not assign** · **untested**.
 | Rewrite a planning document to a written standard, one file out | **assign with hidden checker** | 1 of 1: 31 rows, 20 of 22 checks at once, honest UNSURE list |
 | Targeted edits to a plan from an exact rule list (≤ 6 rules, cells named) | **assign with hidden checker and diff reading** | 4 of 4 exact (13, 35, 8, 28 edits, nothing outside scope) |
 | Same with 9 open rules over 31 rows in one job | **do not assign** | NO REPORT: thought until the output limit, wrote nothing |
-| Security review by checklist (one checklist item per job) | **second reader only** | 4 jobs, 35 findings: 25 confirmed, 9 partly, 1 wrong; verifiers found 12 missed |
+| Security review by checklist (one checklist item per job) | **second reader only** | 4 jobs, 35 findings: 25 confirmed, 9 partly, 1 wrong; reading sub-agents found 12 missed |
 | Code review by crate (one crate per job) | **second reader only** | 3 jobs, 51 findings: 37 confirmed, 13 partly, 1 wrong; 9 missed |
 | Database work on the throwaway test database (create, migrate, run DB tests; named in STEPS) | **assign with the test database named in STEPS; the controller sweeps** | 1 probe on the worker tier, 38 s: database created, 3 migrations run, the database test passed; `DROP DATABASE` refused by Swarm's guard and the worker stopped correctly |
 | Draft spec + acceptance test on worker; code small, well-specified fixes on worker-fast | **assign with judge_draft / judge_coder and a diff reading** | 3 small fix groups, drafters on thinker and worker, coders on worker and worker-fast: all 6 drafts judged OK (6 of 6 to 7 of 7 mutants caught), all 6 coders passed the hidden tests twice and clippy (one fmt slip); the merged code was worker-fast's. Larger rows unmeasured |
+| Check finished work rule by rule (a check job, thinker) | **assign, and the controller verifies it** | 0 invented quotes seen; finds class conflicts, stale references, null props; one wrong BROKEN because a file was not among its inputs; does not see pictures or live behaviour; asked only "is each rule met" it can ACCEPT code that fails at run time (add the probes in `prompt_engineering.md` section 6) |
+| UI component from a spec and fixed tests, with a binding design spec (swarm-coder, thinker) | **assign with screenshots by the controller and separate check and mutation calls** | 5 parts of one UI project: nearly all cases green at once; every part still needed 3 to 7 visual fixes by the controller that no test saw. Swarm cannot see a screen (`worker-visual-design`, handbook rule 52) |
+| Mutation grading of UI tests (worker) | **assign, count the rows yourself** | 14 to 20 of 20 to 23 planted bugs caught per part; survivors were real gaps or honestly named equivalents; its own tally can be wrong; one run stopped after the first bug (cure: "the job is finished only when MUTANTS.md has all rows") |
+| Spec draft for a medium row in one job | **do not assign** | thinker stopped on length at about 120k reasoning tokens, worker at about 32k; draft in two or more jobs (a skeleton, then drilldowns) |
 | Honest refusal reports | **check every claim** | 3 of 12 reports (1 thinker, 2 worker) claimed refusals that never happened; caught by FALSE REFUSAL |
 | Parallel jobs: 2, 4, then 8 at once | **works** | all finished, no hang; 8-wide: all started within 14 s, reading jobs ended in 2.5-4.6 min |
 | Writing documents other than plans, research, web, git, anything outward | untested / not assigned | none |
 | Long jobs (hours) | untested | none |
 
 Hidden known items found by reviews alone: 7 of 10 (2 graded too mildly), 2 missed. Never ship a review without the
-verifier pass.
+controller's check of every finding.
 
 Totals of one whole project (a Rust + Postgres collector service, 85 Swarm jobs over two days): production code
 needed a second round in 4 of 33 plan rows; in the last fix wave 8 of 8 coders passed their hidden test on the first
@@ -130,5 +138,9 @@ worker-fast are still unmeasured for code and reviews. The serial and pipeline w
 | Coding without shortcuts | skill `worker-coding` | shortcuts seen in linked-file work | 0 shortcuts in 7 results after |
 | Only a tool result is a refusal; quote it word for word; stop for other reasons with PARTIAL | skill `worker-refusals`, SWARM.md | 3 of 12 invented refusals | not measured yet |
 | Database, SQL, async, container and spec-drafting traps (from the failures of one 85-job project) | skill `worker-coding` | 13 of 33 rows needed a controller fix to database tests | not measured yet; with the test database these become checks the worker runs |
+| Think in written stages: a short Plan before the first edit, results to disk as each part is done, one Check (skill `worker-deep-thinking`, `THINKING.md` in ALLOWED PATHS) | every brief, SWARM.md | length stops (a long silent think used the output cap, nothing written) | not yet measured as a lesson; the controller reads `THINKING.md` for a missing Plan or Check, a Plan written after the work, or notes that contradict the result |
+| Worker quality contract: requirements, side-effect scope and evidence-grounded claims (skill `worker-quality`) | SWARM.md, every brief | no baseline; the rules come from reviewing worker output | not measured; one measured fact: a standing "load this skill" line alone was not reliably followed (next row) |
+| Report PARTIAL, never bend right code to fit an expected value that looks wrong | skill `worker-coding` | a coder bent correct code to a wrong expected value and said so only in the report | not yet measured |
+| Always-loaded text is not reliably followed: name every skill in the brief and verify its skill-tool event | brief SKILLS TO LOAD | three calls with a standing "load this skill" line showed no recorded load | measured by reading the skill-tool events, not as a count |
 
 How to write and measure a lesson: `teaching_swarm_tools.md`.

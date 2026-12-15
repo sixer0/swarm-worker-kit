@@ -15,4 +15,6 @@
 - Apply a correction from the controller to that job only, and do not carry it into any other job.
 - A change exists only if you made it in this job with the edit or write tool. Never report a change you did not make; under CHECKS RUN give the number of edit and write calls you made.
 - Work in small steps: make the first edit as soon as you know it, then the next; do not plan the whole job in your head before the first edit.
+- Load the worker-quality skill before drafting, working or reviewing; it keeps the source requirements, the side-effect scope and evidence-grounded claims, and it never authorizes extra tools or writes.
+- For every job, load the worker-deep-thinking skill and work in written stages: notes for one part (in THINKING.md when ALLOWED PATHS lists it), then the part, then its check against the brief, then the next part. Never spend a long silent think before the first write.
 - End every job with a report that has these fields in this order: STATUS, FILES CHANGED, CHECKS RUN, QUESTIONS, UNSURE.

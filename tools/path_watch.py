@@ -2,8 +2,11 @@
 """Path watch: records path, kind, size and mtime_ns of a few places, never contents.
 
   python3 -I path_watch.py snap OUT.json
-  python3 -I path_watch.py diff A.json B.json [--ignore ABS_PATH ...]
-diff exits 0 = no difference (or only ignored ones), 1 = differences, 2 = input error.
+  python3 -I path_watch.py diff A.json B.json [--ignore ABS_PATH ...] [--claims FILE]
+diff exits 0 = no difference (or only labelled ones), 1 = differences, 2 = input error.
+Labelled lines are listed but never counted: IGNORED (an --ignore path), CLAIMED (under a root listed in the claims
+file, one absolute path per line: the controller's own work, guarded by git instead), NOISE (known controller and
+system paths: ~/.claude.json, ~/.codex, ~/.cargo, .DS_Store, <kit home>/{missions,logs,gates,queues,briefs}).
 A sample only: it proves nothing about places it does not list.
 """
 import argparse, json, os, stat, sys
@@ -107,20 +110,84 @@ def load(path):
     return setup, {r["path"]: r["state"] for r in d["roots"]}, d["entries"]
 
 
-def diff(a, b, ignore):
+# NOISE: paths that the controller, Claude Code, Codex, cargo and Finder write while jobs run (in one analysis,
+# three of four CHECK runs had nothing else). Listed in the diff, never counted. ~/.claude.json stays readable for the
+# controller through the size and mtime line dispatch.py writes into run.json.
+NOISE_HOME = [".claude.json", ".codex", ".cargo"]           # under the home folder (.claude.json: also its temp files)
+NOISE_WS = ["missions", "logs", "gates", "queues", "briefs"]  # under the kit home
+NOISE_NAMES = {".DS_Store"}                                   # anywhere
+NOISE_DIRS = {"graft", ".graft"}                              # a graft context-graph cache folder, in any repo root
+
+
+def noise_rule(home, ws):
+    home, ws = real(home), real(ws)
+    prefixes = [(home + "/" + n).split("/") for n in NOISE_HOME] + [(ws + "/" + n).split("/") for n in NOISE_WS]
+    swarm_cfg = (home + "/.config/swarm").split("/")  # Swarm's own config is never graft noise
+
+    def is_noise(path):
+        p = path.split("/")
+        return (p[-1] in NOISE_NAMES or (p[:len(swarm_cfg)] != swarm_cfg and bool(NOISE_DIRS & set(p)))
+                or os.path.dirname(path) == home and p[-1].startswith(".claude.json.")
+                or any(p[:len(c)] == c for c in prefixes))
+    return is_noise
+
+
+def read_claims(claims_file, roots, home, ws):
+    """CLAIMED roots: one absolute path per line in pipeline/<name>/claims.txt (the controller's integration worktree).
+    A line that would hide a whole watched root, or Swarm's own config, skills or the worker home, is not applied."""
+    if not claims_file:
+        return []
+    try:
+        with open(claims_file, encoding="utf-8") as f:
+            lines = [l.strip() for l in f]
+    except OSError as e:
+        print("NOTE claims file not read (%s): %s" % (type(e).__name__, json.dumps(claims_file)))
+        return []
+    home = real(home)
+    guarded = [real(home + "/.config/swarm"), real(home + "/.agents"), real(ws)]
+    claimed = []
+    for line in lines:
+        if not line or line.startswith("#"):
+            continue
+        path = real(line) if os.path.isabs(line) else None
+        parts = path.split("/") if path else None
+        if (not path or path in ("/", home) or any(r.split("/")[:len(parts)] == parts for r in roots)
+                or any(parts[:len(g.split("/"))] == g.split("/") for g in guarded)):
+            print("NOTE claims line not applied (relative, a watched root or above it, or Swarm's own place): %s"
+                  % json.dumps(line[:200]))
+            continue
+        claimed.append(parts)
+    return claimed
+
+
+def diff(a, b, ignore, claims_file=None, home=HOME, ws=WS):
     (set_a, st_a, a), (set_b, st_b, b) = load(a), load(b)
     if set_a != set_b:
         raise ValueError("snapshots were taken with different roots or OUT folders")
     if not all(os.path.isabs(i) for i in ignore):
         raise ValueError("--ignore needs an absolute path")
-    claimed = [real(i).split("/") for i in ignore]
+    ignored = [real(i).split("/") for i in ignore]
+    claimed = read_claims(claims_file, [r["path"] for r in set_a[1:]], home, ws)
+    is_noise = noise_rule(home, ws)
 
-    def is_ignored(path, old, new):
+    def under(p, roots):
+        return any(p[:len(c)] == c for c in roots)
+
+    def label(path, old, new):
         p = path.split("/")
-        if any(p[:len(c)] == c for c in claimed):
-            return True
-        # writing a claimed file also moves the mtime of the folder that holds it
-        return bool(old and new) and old[0] == new[0] == "dir" and any(c[:-1] == p for c in claimed)
+        if under(p, ignored):
+            return "IGNORED"
+        if under(p, claimed):
+            return "CLAIMED"
+        if is_noise(path):
+            return "NOISE"
+        # writing a file under an ignored or claimed root also moves the mtime of the folder that holds that root
+        if bool(old and new) and old[0] == new[0] == "dir":
+            if any(c[:-1] == p for c in ignored):
+                return "IGNORED"
+            if any(c[:-1] == p for c in claimed):
+                return "CLAIMED"
+        return ""
 
     found = 0
     for path, state in sorted(st_a.items()):
@@ -129,13 +196,25 @@ def diff(a, b, ignore):
             print("CHANGED root %s: %s -> %s" % (json.dumps(path), state, st_b[path]))
         elif state != "ok":
             print("NOTE root %s in both snapshots: %s" % (state, json.dumps(path)))
-    for path in sorted(set(a) | set(b)):
-        old, new = a.get(path), b.get(path)
-        if old == new:
+    changed = {p: (a.get(p), b.get(p)) for p in set(a) | set(b) if a.get(p) != b.get(p)}
+    labels = {p: label(p, old, new) for p, (old, new) in changed.items()}
+    # A folder that only changed because a labelled entry in it was added, changed or removed (a new .DS_Store moves
+    # its folder's mtime) takes that entry's label. Deepest folders first, so the label climbs one level at a time.
+    children = {}
+    for c in changed:
+        children.setdefault(os.path.dirname(c), []).append(c)
+    for p in sorted(changed, key=lambda x: -x.count("/")):
+        old, new = changed[p]
+        if labels[p] or not (old and new and old[0] == new[0] == "dir"):
             continue
+        kids = [labels[c] for c in children.get(p, [])]
+        if kids and all(kids):
+            labels[p] = kids[0]
+    for path in sorted(changed):
+        old, new = changed[path]
         what = "ADDED" if old is None else "REMOVED" if new is None else "CHANGED"
-        if is_ignored(path, old, new):
-            what = "IGNORED " + what
+        if labels[path]:
+            what = labels[path] + " " + what
         else:
             found += 1
         # json.dumps: a newline or escape code in a name cannot fake a report line
@@ -154,9 +233,10 @@ def main():
     d.add_argument("a")
     d.add_argument("b")
     d.add_argument("--ignore", action="append", default=[])
+    d.add_argument("--claims", help="file with one absolute path per line: changes under them are CLAIMED")
     args = ap.parse_args()
     try:
-        return snap(args.out, args.roots) if args.cmd == "snap" else diff(args.a, args.b, args.ignore)
+        return snap(args.out, args.roots) if args.cmd == "snap" else diff(args.a, args.b, args.ignore, args.claims)
     except Exception as e:  # never let a crash look like "1 = differences"
         print("ERROR %s: %s" % (type(e).__name__, e), file=sys.stderr)
         return 2

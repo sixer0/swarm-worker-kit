@@ -17,8 +17,9 @@ Ports come from `kit.config.json` (`monitor.port`, `server.port`) or `SWARM_MONI
   It never runs the command.
 - A project filter (from `--project`, or the rules in `projects.json` for older runs) and a job filter.
 - Per job: the session title (`<task> · <profile> [<job id>]`), result word, tool counts, tokens, changes by mark
-  (ALLOWED / OUTSIDE / OTHER-JOB / SWARM-OWN), OUTSIDE lines, the brief, the timeline with tool calls folded, the
-  final report, and Swarm's gate decisions for that session (what was allowed, refused and why).
+  (ALLOWED / OUTSIDE / OTHER-JOB / SWARM-OWN; the full labelled list, with NOISE, CLAIMED and ARTIFACT, is in
+  `changes.txt`), OUTSIDE lines, the brief, the timeline with tool calls folded, the final report,
+  and Swarm's gate decisions for that session (what was allowed, refused and why).
 
 **Missions page**
 - Progress snapshots the controller writes with `mission_snapshot.py` into `<home>/missions/<id>.json`: rows by wave,

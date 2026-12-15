@@ -18,6 +18,7 @@ Never:
 - decide on a value, name or id that is only there because a test or an example uses it
 - return a fixed answer, leave a stub, TODO, "for now" or "simplified" version
 - change, skip, weaken or delete a test to make it pass
+- bend code that is right to satisfy an expected value that looks wrong: report PARTIAL, name the assertion and say why you think it is wrong
 - catch an error only to hide it, or catch everything
 - wrap a whole function in try/except to turn any error into the one the description asks for; check each input where it
   enters, so that a fault in your own code still shows as itself
@@ -68,7 +69,7 @@ Containers: a Dockerfile or compose file that only reads well is not done. The r
 Example and config files never carry a password, not even a fake one: Swarm's secret filter refuses the write. Name the variable (`PGPASSWORD`) instead.
 
 Drafting a spec and its acceptance test:
-- write the small implementation first, then the test, and walk the test against that implementation line by line
+- write the specification and the visible acceptance plan before any implementation; the controller creates the private hidden tests and accepts the draft before production coding starts; use a throwaway reference implementation only in a separate test-design job, when the brief explicitly permits it, and then walk the test against it line by line
 - assert only what the spec states; every assertion points to a spec line
 - one case per rule, plus the edges the spec names; a test that would also pass against a wrong implementation is not a test
 - say under UNSURE which cases you could not run

@@ -4,8 +4,9 @@ Use a locally installed **Swarm** (an on-prem multi-agent coding app with the `s
 AI harness or frontier model: Claude Code, Codex CLI, Cursor, Gemini CLI, Aider, or a plain API agent with file and
 shell tools.
 
-The frontier model is the **controller**: it chooses work, writes briefs, runs 8-12 Swarm jobs at once, verifies
-every finished job, and alone decides what is accepted. Swarm is the **worker**: its jobs run on the human's own
+The frontier model is the **controller**: it chooses work, writes briefs, runs 8-12 Swarm jobs at once, lets Swarm
+run each row's check job, then verifies and quality-checks every finished row itself, and alone decides what is
+accepted. One acceptance path: Swarm's check job, then the controller's own verification and quality control. Swarm is the **worker**: its jobs run on the human's own
 hardware, so attempts and review rounds are cheap, and the controller's tokens go to judging. The human keeps every
 approval: consent to autonomous mode, real project files, and anything outward or irreversible.
 
@@ -13,11 +14,12 @@ approval: consent to autonomous mode, real project files, and anything outward o
  human ── consent (ready.sh), approvals, project yes/no
    │
  controller (any frontier agent)          reads AGENTS.md
-   │ stages briefs + job folders + hidden checks (kept out of the worker's reach)
+   │ stages briefs + job folders + hidden checks (kept out of the worker's reach); brief gate before dispatch
    │ pipeline.py queue.json ──► dispatch.py (one per job) ──► swarm run --attach ──► swarm serve
    │                                 │ brief/template checks, consent check, path watch, evidence
    │ ◄── events.log: END <job> <result word> <evidence>
-   │ background verifier per finished job (any parallel sub-agent)
+   │ per row: draft job, coder job, check job (separate calls); then the controller's verification and quality
+   │ control (hidden checks, diff reading, the check job's findings tested; a sub-agent may help read)
    └ accept / review round / return; record
  monitor: bridge.py on 127.0.0.1:47611 (read only)
 ```
@@ -72,6 +74,9 @@ provider's models), plus `python3` (3.8+), `curl` and `openssl`.
    python3 -I -W ignore ~/SwarmWorker/swarm-bridge/bridge.py
    ```
 
+Writing your own briefs: read `docs/prompt_engineering.md` first (brief anatomy, trap sentences, size rules), and run
+`python3 -I controller/brief_review.py briefs/<id>.md` before every dispatch.
+
 ## Give it to your agent
 
 - Any agent: point it at `AGENTS.md` (copy it into the project, or paste `adapters/generic/system-prompt.md` into
@@ -83,13 +88,13 @@ provider's models), plus `python3` (3.8+), `curl` and `openssl`.
 
 | Path | What |
 |---|---|
-| `AGENTS.md` | the controller guide: rules that do not bend, the loop, the pipeline with verifiers |
+| `AGENTS.md` | the controller guide: rules that do not bend, the loop, the pipeline, the acceptance path |
 | `install.sh` | installs into the kit home; never touches jobs, evidence, records or `.password` |
 | `kit.config.example.json` | server port, monitor port, test database port, model ids per tier, profile labels |
 | `tools/` | `dispatch.py`, `pipeline.py`, the monitor (`bridge.py`, `index.html`, `app.js`), the throwaway test database (`testdb.sh`), automatic judges (`judge_draft.py`, `judge_coder.py`), checks and helpers |
-| `worker/` | `SWARM.md` (always loaded by Swarm in the workspace) and the worker skills |
-| `controller/` | verifier prompts and the blueprint kit; controller-side only, never installed for the worker |
-| `docs/` | capabilities, workflow, teaching the worker, teaching the project, monitor, troubleshooting, handbook, a case study |
+| `worker/` | `SWARM.md` (always loaded by Swarm in the workspace) and the worker skills: `worker-deep-thinking`, `worker-quality`, `worker-coding`, `worker-refusals`, `worker-visual-design`, `worker-probe` |
+| `controller/` | `brief_review.py` (the pre-dispatch brief gate), reading-agent prompts and the blueprint kit; controller-side only, never installed for the worker |
+| `docs/` | capabilities, workflow, prompt engineering (how to write briefs), teaching the worker, teaching the project, monitor, troubleshooting, handbook, a case study |
 | `adapters/` | Claude Code skill, Codex and generic snippets |
 | `examples/` | a synthetic end-to-end coding job; a review-by-checklist wave |
 | `tests/` | offline tests (no Swarm needed): `sh tests/run_all.sh` |

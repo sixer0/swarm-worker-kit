@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stand-in for dispatch.py in the pipeline test. Never contacts Swarm.
-The brief holds two lines the test writes:  SLEEP <seconds>  and  RESULT <word>.
+The brief holds lines the test writes:  SLEEP <seconds>,  RESULT <word>  and optionally  MODE <word>  (printed as the
+MODE AFTER line dispatch.py prints when it checked Swarm's mode after the job).
 Every start and end is appended to $STUB_LOG as JSON, with the arguments pipeline.py passed."""
 import json, os, sys, time
 brief = sys.argv[1]
@@ -14,7 +15,10 @@ def log(what):
 log("start")
 time.sleep(sleep)
 log("end")
+mode = next((l[5:] for l in text.splitlines() if l.startswith("MODE ")), None)
 print("JOB %s session ses_stub client exit 0" % job)
+if mode:
+    print("MODE AFTER %s" % mode)
 print("EVIDENCE /nonexistent/evidence/%s/20260101T000000Z" % job)
 print("RESULT %s (not a verdict on the work)" % word)
-sys.exit(0 if word == "ok" else 1)
+sys.exit(0 if word in ("ok", "DONE-CLIENT-STUCK") else 1)

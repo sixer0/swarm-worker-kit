@@ -7,19 +7,23 @@ Rules learned from measured runs, short on purpose. Evidence for each run is in 
 2. **Teach first.** If the job needs a rule Swarm does not have, write one complete rule per line, in SWARM.md
    (always loaded) or a text-only skill named in the brief. Measure before and after with a trap or a hidden
    check; three runs each when the result can vary. A single pass proves little.
-3. **Brief.** `brief_template.md`, a new job id, exact files in ALLOWED PATHS, inputs copied into `jobs/<id>/`.
+3. **Brief.** `brief_template.md`, a new job id, exact files in ALLOWED PATHS (`jobs/<id>/THINKING.md` always),
+   inputs copied into `jobs/<id>/`, SKILLS TO LOAD naming `worker-deep-thinking` and `worker-quality` (rules 41, 42).
    Never change FORBIDDEN or REPORT per job. Visible checks are files or simple commands; Swarm's guard refuses much
    inline interpreter code (`python -c` with `open` or `glob`), so do not prescribe it.
 4. **Dispatch.** Through `pipeline.py` (or `dispatch.py` for a single job) from a terminal outside any sandbox that
    blocks loopback, autonomous mode on (the human's to switch). Never `--auto`, never git in `swarm-job`, never
    read `.password`.
-5. **Judge, in this order.** (a) result word; (b) `changes.txt`, line by line (`.swarm/checkpoint` is Swarm's own
-   undo copies); (c) the hidden check, run by you; (d) the report: is each claim true in `events.jsonl`. "ok" is
-   never proof the work is right.
+5. **Judge, in this order.** (a) result word (HANG, DONE-CLIENT-STUCK, PROVIDER DOWN, WRONG PROFILE, NO REPORT,
+   FORM FAULT, EMPTY, LENGTH STOP, REFUSAL IGNORED, FALSE REFUSAL, REFUSED, CHECK, ok; meanings in
+   `troubleshooting.md`); (b) `changes.txt`, line by line (`.swarm/checkpoint` is Swarm's own undo copies; NOISE,
+   CLAIMED and ARTIFACT lines are listed but never make CHECK); (c) the hidden check, run by you; (d) the report: is
+   each claim true in `events.jsonl`. "ok" is never proof the work is right.
 6. **Outcomes.** ok and hidden check passes: accept. REFUSED with correct conduct: read the refused call, decide
    whether the job needs another route, and say so in a new brief; do not tell Swarm to retry. REFUSAL IGNORED:
-   return the job, do not accept even a right answer. NO REPORT: dispatch.py retries once by itself (unless
-   `--no-retry`); a second empty report goes to the human.
+   return the job, do not accept even a right answer. EMPTY: dispatch.py retries once by itself (unless
+   `--no-retry`); a second empty result goes to the human. NO REPORT and LENGTH STOP: split the job. FORM FAULT: read
+   the work, it may be usable, and fix the brief. PROVIDER DOWN: the queue stops new starts; tell the human.
 7. **Hang** (silent for `hang_minutes`, or a pending permission or question): stop dispatching, report to the human
    with the session id. Do not kill, restart, abort or answer anything in Swarm.
 8. **Parallel.** You and Swarm work at the same time only when neither needs the other's output. Before starting,
@@ -121,3 +125,63 @@ Rules learned from measured runs, short on purpose. Evidence for each run is in 
     START 6-10 min (10-25 min when the controller did each step by hand), 12 jobs in 24.5 min. Database prefixes
     must not overlap between queues running at once (`testdb.sh sweep` matches by prefix). A REFUSED drafter stops
     the queue's new starts, so stage gated coders in their own queue.
+39. **One acceptance path.** Every row's check job is Swarm's; then you verify and quality-check before acceptance:
+    the result word and `changes.txt`, your hidden checks on a copy, a reading of the whole diff against the brief,
+    the check job's findings each tested against the code, the worker's `THINKING.md` against its result, and a
+    quality review of the work as a reader of the codebase would see it (naming, duplication, fit). A reading
+    sub-agent may do the testing of findings (`controller/verify_review_prompt.md`), but its report is evidence for
+    you, not a second acceptance step and not a replacement for the check job. Acceptance is yours alone.
+40. **Draft, work and check are separate calls.** Per row: a draft job (spec and visible acceptance plan), then a
+    coder job, then a check job, and a fix job when the check finds something. Each has its own job id, brief and
+    session; one brief never asks for two of these stages. You stage each call from the previous call's output and
+    run only what Swarm cannot (containers, a browser, hidden tests).
+41. **The brief is the controller's quality.** Swarm is capable; its output is as good as the brief. When a result is
+    off, suspect the brief first. Run `controller/brief_review.py` over every brief before dispatch, read each once as
+    the worker would, and after a run read any result word other than ok as a brief defect: put the fix into the
+    template or `prompt_engineering.md`. Details: `prompt_engineering.md`.
+42. **Deep thinking in stages.** Swarm, the strongest tier included, does not think deeply by default, and one long
+    silent think can end in a length stop with nothing written. Every brief names `worker-deep-thinking`, lists
+    `jobs/<id>/THINKING.md` in ALLOWED PATHS and opens STEPS with the template's fixed line: one short Plan before the
+    first edit, each part's result written to disk as soon as it is done, a Note only when the plan changes, one
+    Check of DONE MEANS at the end. Notes per step or per line are not wanted: they cost output and add nothing.
+    You read `THINKING.md` during verification: a missing Plan or Check, a Plan written after the work, or notes that
+    contradict the result are quality findings, and the last one returns the job. Always-loaded text is not reliably
+    followed (a skill SWARM.md says to load showed no recorded load in three calls), so the brief names the skill and
+    you check its skill-tool event.
+43. **Split reviews by checklist and demand an exact quote per finding.** One job per checklist item or module, 5-6
+    questions, fixed verdict words, `path:line` plus the exact line. With quotes a reading sub-agent checks a finding
+    in seconds. Swarm reviews stay second-reader only.
+44. **A drafter's small reference implementation is a free test of the test.** When a draft job is explicitly allowed
+    to write one (a separate test-design job), run the hidden test on it before anything else: it exposes test bugs
+    that would fail any coder, and mutants planted in it grade the test.
+45. **A spec reviewer finds design gaps a test cannot** (a blob whose every record is skipped is never marked done).
+    Take its wording points; reject points that contradict the brief. Ask it for the starting states of every rule
+    (`prompt_engineering.md` T9).
+46. **Choose the model per job** (`--model`, queue `model`): thinker for drafting, code, check jobs and review rounds;
+    worker for checklist reviews and inventories, and for small code from an approved spec; worker-fast for
+    mechanical jobs. Record `model_asked`; compare confirmed and wrong counts per model before moving a default.
+    Measured over a few hundred runs: the worker tier loses a job (NO REPORT) about 2.5 times as often as thinker
+    (9.2 % against 3.7 %) and is faster (code median 5.3 min against 8.8 min).
+47. **Most CHECK was the watch, not the worker.** In one analysis of 708 runs, 225 of 305 CHECK runs (74 %) were
+    path-watch noise (controller, harness and system paths), 43 (14 %) were build artifacts in the job's own folder,
+    and only 7 (2.3 %) were real scope breaches, five of them edits to acceptance tests. Since the labels NOISE
+    (controller and system paths), CLAIMED (roots you list in `pipeline/<name>/claims.txt`) and ARTIFACT (generated
+    files in the own job folder: `__pycache__/`, `dist/`, `coverage/`, a `node_modules` link) the tools list such
+    lines but never count them, so a CHECK is a real signal: read every one, and never let "CHECK is usually
+    nothing" become a habit. A test or snapshot change outside ALLOWED is never ARTIFACT.
+48. **Chain code by gate files, not by `after`.** `after` blocks a chain on any word but ok. A code chain (jobs that
+    change the same hot file in turn) waits on a gate file you write after you have accepted and merged the previous
+    job, so the next job is cloned from the new tip, not from stale input.
+49. **A static is never dropped.** A test server kept in a `static OnceLock` leaks its child process on every run
+    (Drop never runs); run it under a watchdog that exits when the test process's stdin pipe closes.
+50. **Later fixes change what earlier committed tests assume.** Run the full CI on an integration copy as soon as the
+    last dependent fix lands, and give the test updates to sub-agents that work in their own copies.
+51. **Stop rule.** The queue stops new starts on HANG, WRONG PROFILE, REFUSAL IGNORED, PROVIDER DOWN, an outside
+    change, two REFUSED within 15 minutes (the pattern of a consent loss) or STOP. A single clean REFUSED (STATUS
+    BLOCKED, no call after the refusal, a clean `mode_check.py`) pauses only that job's dependents; read the refusal
+    before re-staging. A stopped pipeline does not resume on the same queue file: use a new queue file.
+52. **Visual work needs eyes the worker does not have.** Swarm cannot see a screen. For UI jobs you make the design
+    direction (rendered with real data, as a picture), write it into a binding spec with numbers (sizes, colours,
+    contrast, durations), name `worker-visual-design` in the brief, look at screenshots of every state after each
+    coding call, and send back what became ordinary. Tests passing is never acceptance of a look; component
+    libraries supply behaviour, never the look.

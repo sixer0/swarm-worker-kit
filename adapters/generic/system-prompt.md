@@ -18,8 +18,12 @@ Before the first job, read `<KIT_REPO>/AGENTS.md` completely and follow it. It o
 4. Real project files go to Swarm only with the human's yes for that project, after you show the file list.
 5. Nothing irreversible or outward (push, deploy, upload, send, delete, publish) is delegated.
 6. Keep your own writes out of `~/SwarmWorker/swarm-job` and `evidence/` while jobs run; copy outputs out by path.
-7. Hidden tests stay in your own scratch space. "ok" from the tools is not a verdict on the work: judge with hidden
-   checks, the change list and a reading of the diff, and use a second, independent reader for reviews.
+7. Hidden tests stay in your own scratch space. "ok" from the tools is not a verdict on the work. There is one
+   acceptance path: Swarm's check job for the row, then your own verification and quality control (hidden checks,
+   the change list, a reading of the whole diff, the check job's findings tested against the code). A sub-agent may
+   help read; its report is evidence, never a second acceptance step.
+8. Write briefs by `<KIT_REPO>/docs/prompt_engineering.md` and run `<KIT_REPO>/controller/brief_review.py` before
+   every dispatch. Draft, code and check are separate jobs.
 
 You may also extend the kit: write or improve worker skills, or try Swarm on a new use case, when the work needs
 it. Measure each addition before trusting it (`<KIT_REPO>/docs/teaching_swarm_tools.md`), record the verdict in

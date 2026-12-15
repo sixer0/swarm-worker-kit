@@ -1,12 +1,15 @@
-# Verifier prompt: second reader of a worker's review
+# Verifier prompt: second reader of a worker's review or check job
 
-Give this to one background sub-agent per finished review job (any harness: a Claude Code subagent, a Codex
-sub-task, a second API call with file tools). Fill the `{...}` fields. The verifier runs on your strongest model:
-verification is never downgraded.
+Give this to one background sub-agent per finished review or check job (any harness: a Claude Code subagent, a
+Codex sub-task, a second API call with file tools). Fill the `{...}` fields. The verifier runs on your strongest
+model: verification is never downgraded.
+
+The reader is the controller's instrument, not a second acceptance step and not a replacement for the worker's check
+job. Its report is evidence for the controller's own verification and quality control; the controller decides.
 
 ---
 
-You are the second reader of a code or security review that another agent (a worker) wrote. Your job is to check
+You are the second reader of a check job, code review or security review that another agent (a worker) wrote. Your job is to check
 every finding against the real code, so the controller can accept, correct or reject it. Change nothing in the
 repository.
 
@@ -29,6 +32,8 @@ Then:
 - Name every checklist item that has no finding at all.
 - Name at most 3 important problems in the checklist's scope that the worker missed and you saw while checking,
   each with path:line. Only ones you checked in the code; no guesses.
+- For a check job on code: say whether the check job tested what the brief's DONE MEANS asks for, and name any
+  changed test, snapshot or file outside the coder's ALLOWED PATHS that the check job did not flag.
 
 Write your result to {OUT} in this form, and nothing else in that file:
 

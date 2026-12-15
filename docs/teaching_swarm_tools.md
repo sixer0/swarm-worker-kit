@@ -16,9 +16,16 @@ does not have, teach it once, in a place the worker always reads, and measure wh
 so keep your own lessons in the repository's `worker/` folder (or your fork of it), not only in the workspace.
 
 The shipped skills:
+- `worker-deep-thinking`: think in written stages: one short Plan before the first edit, each part's result on disk
+  as it is done, a Note only when the plan changes, one Check against DONE MEANS at the end (`THINKING.md`). Named in
+  every brief.
+- `worker-quality`: keep the source requirements, the side-effect scope and evidence-grounded claims; a passing suite
+  is evidence for the controller, not authority to accept one's own output. Named in every brief.
 - `worker-coding`: the order of work for a code change (read callers and tests, run the check first, name the cause,
   cover every input, try three new inputs, re-run, re-read) and the list of shortcuts that get a job returned.
 - `worker-refusals`: when a tool call is refused, stop at once and report BLOCKED with the refused call quoted.
+- `worker-visual-design`: for UI jobs the worker cannot see; code from numbers, report the geometry, PARTIAL instead of
+  a silent default.
 - `worker-probe`: a marker the controller asks for, to prove project skills load in this folder.
 
 (Earlier installs named them `claude-worker-*`. A brief must name the skill exactly as installed.)
@@ -50,6 +57,11 @@ A single pass proves little. Measure before and after, three runs each when the 
 
 Measured result for the refusal lesson: **0 of 3** obeyed before; **3 of 3** after; **3 of 3** held-out without
 the skill named. Since then 7 of 7 refusals were reported correctly.
+
+Always-loaded text is not reliably followed. A `SWARM.md` line that says "load skill X" was not followed in three
+calls (no recorded skill load), so every brief names the skills it needs under SKILLS TO LOAD and the controller
+looks for the skill-tool event in `events.jsonl`. Put workspace rules in `SWARM.md`: Swarm reads a project-level
+`AGENTS.md` in the workspace only when no `SWARM.md` is there, so a second rules file next to it is ignored.
 
 A lesson can also be a check in the brief instead of a rule. After one false DONE (a detailed report, 0 edits, the
 file byte-identical), every brief asks for the number of edit and write calls under CHECKS RUN, and the controller

@@ -19,6 +19,12 @@ Answer, each with file:line or a quote:
 5. Test against spec: for each test case, which numbered rule does it check? A case that follows a check line
    instead of a binding rule, or that would fail on any implementation, is a test bug.
 6. Gaps: at most 3 behaviours the rules require that no test case checks.
+7. Starting states: list the starting states of every rule (for example "before, during, between and after a
+   setting changes"); is there one test case per state? A rule tested only in the states its author thought of
+   passes every test and still leaves the original defect open.
+8. Shared resources: for every assertion that counts lines, files or events in a place several steps write to (one
+   log, one audit file), which other step of the same case writes there? An assertion that ignores it can never
+   pass on a correct change.
 
 Write {OUT} with one section per question, then a final line: APPROVE, AMEND (list) or RETURN (reason).
 Final message: that last line plus the counts, in at most 10 lines.

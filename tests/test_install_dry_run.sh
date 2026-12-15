@@ -52,6 +52,10 @@ out=$($D briefs/sort-fruit-01.md --dry-run --model other/model 2>&1); rc=$?
 expect "an unknown model is refused" 2 $rc "$out" "not a tier or id"
 out=$($D briefs/sort-fruit-01.md --dry-run --agent nosuch 2>&1); rc=$?
 expect "an unknown profile is refused" 2 $rc "$out" "invalid choice"
+out=$($D briefs/sort-fruit-01.md --dry-run --claims relative/claims.txt 2>&1); rc=$?
+expect "a relative --claims path is refused" 2 $rc "$out" "needs an absolute path"
+out=$($D briefs/sort-fruit-01.md --dry-run --claims "$H/claims.txt" 2>&1); rc=$?
+expect "an absolute --claims path is accepted" 0 $rc "$out" "DRY RUN ok"
 
 sed 's/- Do not run any git command./- Run git if you like./' briefs/sort-fruit-01.md > briefs/bad-forbidden-01.md
 sed -i.bak 's/sort-fruit-01/bad-forbidden-01/g' briefs/bad-forbidden-01.md
@@ -103,6 +107,26 @@ $line
   out=$($D "briefs/$id.md" --dry-run 2>&1); rc=$?
   expect "lint lets a negated script line pass: $line" 0 $rc "$out" "DRY RUN ok"
   grep -qF "$line" "briefs/$id.md" && pass "the negated case really holds its line" || fail "negated case not applied: $line"
+done
+# The other commands Swarm's guard refuses in autonomous mode (STEP_REFUSALS): inline code, package scripts, redirects, temp copies, shell grep.
+for c in "lint-pyc-01|3. Run python3 -c 'print(1)' and keep the output." "lint-nodee-01|3. Run node -e 'x' to check it." \
+         "lint-bun-01|3. Run bun run typecheck." "lint-bunx-01|3. Run bunx tsc." "lint-redir-01|3. Run cargo test > log.txt." \
+         "lint-cp-01|3. Copy it with cp sorted.txt \$TMPDIR/sorted.txt." "lint-grep-01|3. Run grep -n TODO list.txt."; do
+  id=${c%%|*}; line=${c#*|}
+  lintcase "$id" "/^2\. /a\\
+$line
+"
+  out=$($D "briefs/$id.md" --dry-run 2>&1); rc=$?
+  expect "lint refuses a step the guard refuses: $line" 2 $rc "$out" "Swarm refuses this in autonomous mode"
+done
+for c in "lint-ok-01|3. Run cargo test 2>&1 and copy the output." "lint-ok-02|3. Do not use python3 -c or bun run; never redirect with > log."; do
+  id=${c%%|*}; line=${c#*|}
+  lintcase "$id" "/^2\. /a\\
+$line
+"
+  out=$($D "briefs/$id.md" --dry-run 2>&1); rc=$?
+  expect "lint lets a harmless or negated step pass: $line" 0 $rc "$out" "DRY RUN ok"
+  grep -qF "$line" "briefs/$id.md" && pass "the harmless case really holds its line" || fail "case not applied: $line"
 done
 lintcase lint-pw-01 's#^Write the#Use postgres://app:s3cret@127.0.0.1/db and write the#'
 out=$($D briefs/lint-pw-01.md --dry-run 2>&1); rc=$?

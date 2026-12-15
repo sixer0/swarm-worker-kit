@@ -15,12 +15,16 @@ job needs, and nothing that lets it pass without doing the work.
 | `STEP.md` | the spec of this one job: the behaviour, the exact public API, numbered rules, the visible checks | hidden tests compile against the API you fix here |
 | `DECISIONS.md` | decisions that cross jobs: formats, naming, where data comes from, error policy | parallel jobs otherwise invent conflicting answers |
 | schema excerpt (`db-excerpt.md`) | the tables, columns, types and constraints the job touches, copied from the migration | the worker cannot query the real database |
-| `CHECKLIST.md` (review jobs) | 5-6 questions, the files to read first, the fixed verdict words | lets a verifier check each finding in seconds |
+| `CHECKLIST.md` (review jobs) | 5-6 questions, the files to read first, the fixed verdict words | lets a reader check each finding in seconds |
 | `EXAMPLE_*` | one or two accepted examples of the same kind (a spec, a test) | style without a long explanation |
 | `REVIEW.md` (review rounds) | the broken rules, one reading each | never the hidden inputs |
 | `.cargo/config.toml` (Rust) | `target-dir` of its own and `offline = true` | one target dir per job; no network |
 
-ALLOWED PATHS in the brief lists the exact files the job may write; every other file in the folder is input.
+ALLOWED PATHS in the brief lists the exact files the job may write (`THINKING.md` always); every other file in the
+folder is input. A file in the folder may be older than the tree it will merge into (a draft job's copy, an earlier
+round's copy): when the worker rewrites such a file whole, later changes to it are silently deleted. Name the
+functions that must stay in the brief (a KEEP line), and read every deleted line of the diff before accepting
+(`prompt_engineering.md` T8).
 
 ## STEP.md: the spec
 
@@ -71,7 +75,7 @@ A separate drafter job (`swarm-coder`, so it can compile) writes STEP.md and an 
 DECISIONS.md and two style examples, and compiles the test against a throwaway stub. Then the controller:
 
 1. reviews the spec for project rules and invented design (drafters invent to make things testable);
-   `controller/spec_review_prompt.md` gives this to a background verifier;
+   `controller/spec_review_prompt.md` gives this to a background reading sub-agent;
 2. strips every mention of the acceptance test from STEP.md, and checks the coder's folder holds none
    (2 of 4 drafts leaked the test's name);
 3. runs the drafted test against the accepted code, and tests the test first when it fails;
@@ -96,5 +100,5 @@ A review job gets a CHECKLIST.md with fixed verdict words (for example OK / CAUT
 ```
 
 Every checklist item gets at least one section, also when the answer is fine. The exact quote is what lets a
-verifier confirm or reject a finding in seconds. Split big reviews by checklist item or by module, not by size:
+reader confirm or reject a finding in seconds. Split big reviews by checklist item or by module, not by size:
 5-6 questions per job. See `examples/review-by-checklist/`.
